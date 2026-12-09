@@ -1,16 +1,17 @@
-; Установщик FAIR 2.1 — ставится РЯДОМ с 1.11, отдельный ярлык и своя папка данных.
+; Установщик FAIR 2.2 — обновляет установленную 2.1 на месте (тот же AppId),
+; свой ярлык и своя папка данных.
 ; Собирается командой:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" build_installer\fair21.iss
 ; Перед этим: pyinstaller build_installer\fair21.spec --noconfirm --distpath dist_installer
 
-#define AppName "Free AI Reader 2.1"
-#define AppShortName "FAIR 2.1"
-#define AppVersion "2.1"
+#define AppName "Free AI Reader 2.2"
+#define AppShortName "FAIR 2.2"
+#define AppVersion "2.2"
 #define AppPublisher "Yaroslav Khmelev"
-#define AppExe "FAIR 2.1.exe"
+#define AppExe "FAIR 2.2.exe"
 
 [Setup]
-; ❗ СВОЙ AppId: с общим идентификатором установщик 2.1 считался бы обновлением 1.11
+; ❗ ТОТ ЖЕ AppId, что у 2.1: установщик идёт как обновление 2.1 и ставит поверх
 AppId={{A6F1C2D3-7B4E-4C81-9E52-3D8B1A7C6F20}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -43,6 +44,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
 
+[InstallDelete]
+; чистим файлы прошлой 2.1, чтобы не остались два exe и битые ярлыки
+Type: files; Name: "{app}\FAIR 2.1.exe"
+Type: files; Name: "{autodesktop}\FAIR 2.1.lnk"
+Type: files; Name: "{group}\Free AI Reader 2.1.lnk"
+
 [Files]
 Source: "..\dist_installer\FAIR21\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -61,7 +68,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Type: files; Name: "{app}\*.log"
 
 [Code]
-{ Своя папка данных: настройки и библиотека 2.1. Модели лежат в общей папке 1.11
+{ Своя папка данных: настройки и библиотека 2.2. Модели лежат в общей папке 1.11
   (%LOCALAPPDATA%\FAIR) — их удаление не предлагаем: ими пользуются обе версии. }
 function DataDir(): String;
 begin
@@ -76,7 +83,7 @@ begin
   begin
     if DirExists(DataDir()) then
     begin
-      Answer := MsgBox('Удалить настройки и библиотеку версии 2.1?' + #13#10 +
+      Answer := MsgBox('Удалить настройки и библиотеку версии 2.2?' + #13#10 +
                        DataDir() + #13#10#13#10 +
                        'Модели и голоса лежат в общей папке FAIR — они останутся.', mbConfirmation,
                        MB_YESNO or MB_DEFBUTTON2);

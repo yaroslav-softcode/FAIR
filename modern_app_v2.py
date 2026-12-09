@@ -634,8 +634,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.1"
-APP_TITLE = "FAIR 2.1"
+APP_VERSION = "2.2"
+APP_TITLE = "FAIR 2.2"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -698,6 +698,12 @@ FONT_READ = ("Georgia", 15)
 FONT_DISPLAY = ("Georgia", 26)
 FONT_SECTION = (FONT_FAMILY, 9, "bold")
 
+# Масштаб интерфейса (08.12.26, просьба Ярослава): 100 % — текущий, шаг 10 %, максимум 200 %.
+# Меняется кнопками на рейке, применяется при старте до создания виджетов (CTk scaling).
+UI_SCALE_MIN = 1.0
+UI_SCALE_MAX = 2.0
+UI_SCALE_STEP = 0.1
+
 
 def _no_wheel_slider(widget):
     """
@@ -705,7 +711,13 @@ def _no_wheel_slider(widget):
     CTkSlider (ctk_slider.py::_build -> _mouse_scroll_event), поэтому колесо
     над ползунком меняло значение вместо прокрутки списка (просьба Ярослава,
     11.11.26).
+
+    Простой unbind не помогает: CTk навешивает заново/через обёртку, поэтому
+    ещё ставим свой bindtag ПЕРЕД виджетом и «съедаем» событие (return break).
     """
+    def _block(_e=None):
+        return "break"
+
     for seq in ("<MouseWheel>", "<MouseWheel-Up>", "<MouseWheel-Down>",
                 "<Button-4>", "<Button-5>"):
         for target in (getattr(widget, "_canvas", None), widget):
@@ -714,6 +726,18 @@ def _no_wheel_slider(widget):
                     target.unbind(seq)
             except Exception:
                 pass
+    for target in (widget, getattr(widget, "_canvas", None)):
+        if target is None:
+            continue
+        try:
+            tag = "NoWheelSlider"
+            if tag not in target.bindtags():
+                target.bindtags((tag,) + tuple(target.bindtags()))
+            for seq in ("<MouseWheel>", "<MouseWheel-Up>", "<MouseWheel-Down>",
+                        "<Button-4>", "<Button-5>"):
+                target.bind_class(tag, seq, _block)
+        except Exception:
+            pass
 
 
 def _style_tk_menu(menu):
@@ -810,28 +834,31 @@ VOX_CANDIDATES = ["openbmb/VoxCPM2"]
 
 # Дополнительные варианты Vox (вкладка «⚙ Настройки Vox»): тот же классический
 # движок, другой чекпоинт. Tiny — маленькая русская VoxCPM-0.5B (ALEKAS) со своим
-# обученным голосом (16 кГц). Shtorm — русская VoxCPM2 (ArtShtorm: ударения,
-# омографы, 24 кГц), её убирали 13.11.26, Ярослав вернул 17.11.26 («Вокс Шторм»).
+# обученным голосом (16 кГц). Vox EN/中文 — базовая openbmb/VoxCPM-0.5B: только
+# английский и китайский, 16 кГц.
 VOX_EXTRA_VARIANTS = {
     "tiny": {
         "repo": "ALEKAS/VoxCPM-0.5B-Russian-5600",
         "cache": "models--ALEKAS--VoxCPM-0.5B-Russian-5600",
         "local": "models_vox_tiny",
-        "title": "🐣 Vox Tiny (0.5B)",
+        "title": "🐣 Vox Tiny",
         "short": " · Vox Tiny",
-        "hint": "маленькая русская модель (0.5B, 16 кГц) · говорит своим голосом",
+        "hint": "маленькая русская модель (4 ГБ)",
         "dl": "Скачиваю Vox Tiny, ≈3 ГБ…",
         "done": "Vox Tiny установлен ✅",
     },
-    "shtorm": {
-        "repo": "ArtShtorm/Shtorm-VoxCPM2-RU",
-        "cache": "models--ArtShtorm--Shtorm-VoxCPM2-RU",
-        "local": "models_vox_shtorm",
-        "title": "🌪 Vox Shtorm (RU)",
-        "short": " · Vox Shtorm",
-        "hint": "русская VoxCPM2: ударения и омографы · 24 кГц",
-        "dl": "Скачиваю Vox Shtorm…",
-        "done": "Vox Shtorm установлен ✅",
+    # Базовая VoxCPM-0.5B (openbmb): только английский и китайский, 16 кГц.
+    # Отдельный вариант, чтобы не путать с русской сборкой Tiny.
+    "voxen": {
+        "repo": "openbmb/VoxCPM-0.5B",
+        "cache": "models--openbmb--VoxCPM-0.5B",
+        "local": "models_vox_en",
+        "title": "🌍 Vox EN/中文",
+        "short": " · Vox EN/中文",
+        "hint": "только английский и китайский (4 ГБ)",
+        "dl": "Скачиваю Vox EN/中文, ≈1,6 ГБ…",
+        "done": "Vox EN/中文 установлен ✅",
+        "sr": 16000,
     },
 }
 VOX_TINY_SPEED = 16000.0 / 24000.0   # родной поток ALEKAS 16 кГц → эталонные 24 кГц FAIR
@@ -862,10 +889,10 @@ DONATE_URL = "https://www.donationalerts.com/r/yaroslav_khmelev"
 
 # варианты оценки: название, пояснение, цена для RU, цена для EN
 DONATE_TIERS = [
-    ("Работает как надо", "Без нареканий: открываю и слушаю.", "10 ₽", "$0.10"),
-    ("Очень удобно", "Озвучка статей каждый день.", "100 ₽", "$1"),
-    ("Экономит время", "Сжатие и озвучка делают своё дело.", "500 ₽", "$5"),
-    ("Восторг", "Такого больше нигде нет, спасибо!", "1000 ₽", "$10"),
+    ("Спасибо за труд", "Мелочь, а приятно: поддерживаю разработку.", "10 ₽", "$0.10"),
+    ("Читать стало легче", "Слушаю то, на что раньше не хватало времени.", "100 ₽", "$1"),
+    ("Помогает в работе", "Читаю документы и статьи по делу, а не по ночам.", "500 ₽", "$5"),
+    ("На развитие", "Пусть будет ещё больше голосов и движков.", "1000 ₽", "$10"),
 ]
 
 
@@ -958,6 +985,78 @@ def _center_on_parent(win):
         win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
     except Exception:
         pass
+
+
+def _piper_pretty(name):
+    """Имя голоса Piper в виде «EN-Ryan-high»: язык — большими буквами,
+    имя — с большой, уровень — как есть (просьба Ярослава 09.12.26)."""
+    low = str(name or "").lower()
+    if "ljspeech" in low:
+        # ljspeech — это диктор Linda Johnson из датасета LJSpeech;
+        # «Ljspeech» в списке выглядело ребусом (09.12.26)
+        lvl = str(name).split("-")[-1] if "-" in str(name) else "high"
+        return f"EN-Linda-{lvl}"
+    parts = str(name or "").split("-")
+    if len(parts) < 2:
+        return str(name or "")
+    lang = (parts[0].split("_")[0] or "").upper()
+    who = parts[1][:1].upper() + parts[1][1:] if parts[1] else ""
+    rest = "-".join(parts[2:]) if len(parts) > 2 else ""
+    return "-".join(x for x in (lang, who, rest) if x)
+
+
+def _voice_pretty(name):
+    """Красивое имя голоса для списка: файлы Piper → EN-Ryan-high, остальное как есть."""
+    s = str(name or "")
+    if re.match(r"^[a-z]{2,3}_[A-Z]{2}-", s):
+        return _piper_pretty(s)
+    return s
+
+
+class _VoiceOptionMenu(ctk.CTkOptionMenu):
+    """Выпадающий список голосов: показывает «EN-Ryan-high», а get()/set()
+    и вся логика приложения работают с именем файла (en_US-ryan-high)."""
+
+    def __init__(self, master, **kwargs):
+        self._disp_to_raw = {}
+        self._raw_values = []
+        super().__init__(master, **kwargs)
+
+    @staticmethod
+    def _pretty(value):
+        return _voice_pretty(value)
+
+    def configure(self, require_redraw=False, **kwargs):
+        if "values" in kwargs:
+            raws = list(kwargs.get("values") or [])
+            self._raw_values = raws
+            self._disp_to_raw = {self._pretty(r): r for r in raws}
+            kwargs["values"] = [self._pretty(r) for r in raws]
+        super().configure(require_redraw=require_redraw, **kwargs)
+
+    def cget(self, attribute_name):
+        if attribute_name == "values":
+            return list(self._raw_values)
+        return super().cget(attribute_name)
+
+    def _dropdown_callback(self, value):
+        raw = self._disp_to_raw.get(value, value)
+        self._current_value = raw
+        self._text_label.configure(text=self._pretty(raw))
+        if self._variable is not None:
+            self._variable_callback_blocked = True
+            self._variable.set(raw)
+            self._variable_callback_blocked = False
+        if self._command is not None:
+            self._command(raw)
+
+    def set(self, value):
+        self._current_value = value
+        self._text_label.configure(text=self._pretty(value))
+        if self._variable is not None:
+            self._variable_callback_blocked = True
+            self._variable.set(value)
+            self._variable_callback_blocked = False
 
 
 class DonateDialog(ctk.CTkToplevel):
@@ -2696,6 +2795,45 @@ _PAIRS += [
     ("Нет модели — нажмите «Другая модель»", "No model — press “Another model”"),
     # ---- шестерёнка в шапке: первичные настройки заново (13.11.26) ----
     ("Настройки", "Settings"),
+    ("Увеличить интерфейс", "Increase interface size"),
+    ("Уменьшить интерфейс", "Decrease interface size"),
+    # ---- окно «О приложении» и обновления (08.12.26) ----
+    ("О приложении", "About"),
+    ("Версия", "Version"),
+    ("Сокращает статьи, документы и книги с помощью ИИ и озвучивает их: Vox, Qwen и Piper. "
+     "Клон голоса по образцу, эмоции, книга по голосам.",
+     "Uses AI to shorten articles, documents and books, then reads them aloud with Vox, Qwen "
+     "and Piper. Voice cloning from a sample, emotions, narration by voices."),
+    ("Автор приложения", "App author"),
+    ("Ярослав Хмелёв", "Yaroslav Khmelev"),
+    ("Независимый разработчик PlannerTaTe, FAIR и Paste Pen.",
+     "Independent developer of PlannerTaTe, FAIR and Paste Pen."),
+    ("Другие приложения автора", "More apps by the author"),
+    ("Граф-планировщик: задачи, связи и напоминания на одном холсте. "
+     "Версии для ПК и Android, синхронизация с телефоном.",
+     "Graph planner: tasks, links and reminders on one canvas. "
+     "Desktop and Android versions, phone sync."),
+    ("Рисование поверх любых окон: заметки от руки, фигуры, текст и картинки, "
+     "скриншоты с удалением фона.",
+     "Draw over any window: freehand notes, shapes, text and images, "
+     "screenshots with background removal."),
+    ("Скачать", "Download"),
+    ("Сайт", "Website"),
+    ("Благодарить", "Donate"),
+    ("Обновления", "Updates"),
+    ("Установлена актуальная версия.", "Your version is up to date."),
+    ("Установить и перезапустить", "Install and restart"),
+    ("Скачиваю обновление…", "Downloading the update…"),
+    ("Скачано, проверяю файл…", "Downloaded, verifying the file…"),
+    ("Обновление готово — программа закроется и перезапустится.",
+     "Update is ready — the app will close and restart."),
+    ("Не удалось скачать обновление: ", "Could not download the update: "),
+    ("Файл обновления не прошёл проверку — скачайте заново.",
+     "The update file failed verification — please download it again."),
+    ("В релизе нет установщика — открою страницу загрузки.",
+     "The release has no installer — opening the download page."),
+    ("Доступна версия", "Version available"),
+    ("· нажмите, чтобы обновить", "· click to update"),
     ("Настройки моделей и движков", "Models and engines"),
     ("Применить и докачать", "Apply and download"),
     # ---- голоса Piper ----
@@ -2885,8 +3023,8 @@ _PAIRS += [
      "(классические веса ≈4,5 ГБ, Tiny — свои ≈3 ГБ)",
      "2. VoxCPM2 speech engine — three variants: regular, Turbo and Tiny; any combination "
      "(classic weights ≈4.5 GB, Tiny has its own ≈3 GB)"),
-    ("Vox Tiny — маленькая русская модель (0.5B, ≈3 ГБ), говорит своим голосом; нужно 4 ГБ видеопамяти",
-     "Vox Tiny — a small Russian model (0.5B, ≈3 GB); speaks with its own voice; needs 4 GB of video memory"),
+    ("Vox Tiny — маленькая русская модель (≈3 ГБ), говорит своим голосом; нужно 4 ГБ видеопамяти",
+     "Vox Tiny — a small Russian model (~3 GB); speaks with its own voice; needs 4 GB of video memory"),
     ("2 · Vox Tiny: веса ≈3 ГБ…", "2 · Vox Tiny: weights ≈3 GB…"),
     ("Vox Tiny не установлен: ", "Vox Tiny was not installed: "),
     ("Vox Turbo — быстрее на ~50%; нужно 12 ГБ видеопамяти",
@@ -2927,8 +3065,8 @@ _PAIRS += [
     ("Не вышло: ", "It failed: "),
     ("Варианты движка Vox — общая среда, веса и голоса. Turbo быстрее на ~50%; Vox Tiny — русская сборка; обычный — универсальный.",
      "Vox engine variants share the runtime, weights and voices. Turbo is ~50% faster; Vox Tiny is a Russian build; the regular one is universal."),
-    ("маленькая русская модель (0.5B, 16 кГц) · говорит своим голосом",
-     "small Russian model (0.5B, 16 kHz) · speaks with its own voice"),
+    ("маленькая русская модель (4 ГБ)",
+     "small Russian model (4 GB)"),
     ("Скачиваю Vox Tiny, ≈3 ГБ…", "Downloading Vox Tiny, ~3 GB…"),
     ("Vox Tiny установлен ✅", "Vox Tiny installed ✅"),
     ("Установка ", "Installing "),
@@ -2986,8 +3124,8 @@ _PAIRS += [
      "the regular variant — 8 GB of video memory is enough"),
     ("(работает)", "(running)"),
     ("Переключить на него", "Switch to it"),
-    ("⚠ Vox — от 8 ГБ · Vox Tiny — лёгкий · Vox Turbo — от 12 ГБ",
-     "⚠ Vox needs 8+ GB · Vox Tiny is light · Vox Turbo needs 12+ GB"),
+    ("⚠ Vox — от 8 ГБ · Vox Tiny и Vox EN/中文 — лёгкие (4 ГБ) · Vox Turbo — от 12 ГБ",
+     "⚠ Vox needs 8+ GB · Vox Tiny and Vox EN/中文 are light (4 GB) · Vox Turbo needs 12+ GB"),
     ("Первая фраза Turbo ~15–25 с (прогрев графического ядра), дальше — быстро",
      "The first Turbo phrase takes ~15-25 seconds (GPU warm-up); after that it is fast"),
     ("⏳ Загрузка Vox Turbo (веса ~5 ГБ)...", "⏳ Loading Vox Turbo (~5 GB of weights)..."),
@@ -3029,11 +3167,15 @@ _PAIRS += [
      "8,192 tok. ×4 · ≈59,000 ch. · VRAM ≈ 3.2 · RAM ≈ 3.2 GB"),
     ("8,192 ток. ×4 · ≈59,000 зн. · ОЗУ ≈ 3.2 ГБ",
      "8,192 tok. ×4 · ≈59,000 ch. · RAM ≈ 3.2 GB"),
-    # Vox Shtorm вернули в программу 17.11.26
-    ("русская VoxCPM2: ударения и омографы · 24 кГц",
-     "Russian VoxCPM2: stress marks and homographs · 24 kHz"),
-    ("Скачиваю Vox Shtorm…", "Downloading Vox Shtorm…"),
-    ("Vox Shtorm установлен ✅", "Vox Shtorm installed ✅"),
+    # Vox EN/中文 — базовая VoxCPM-0.5B, только английский и китайский (08.12.26)
+    ("только английский и китайский (4 ГБ)",
+     "English and Chinese only (4 GB)"),
+    ("Базовая VoxCPM-0.5B: только английский и китайский",
+     "Base VoxCPM-0.5B: English and Chinese only"),
+    ("Скачиваю Vox EN/中文, ≈1,6 ГБ…", "Downloading Vox EN/中文, ~1.6 GB…"),
+    ("Vox EN/中文 установлен ✅", "Vox EN/中文 installed ✅"),
+    ("Vox EN/中文 не установлен: ", "Vox EN/中文 was not installed: "),
+    ("Vox EN/中文 — английский и китайский", "Vox EN/中文 — English and Chinese"),
     ("Не хватает памяти видеокарты. Включите «Чанки» в карточке «МОДЕЛЬ ИИ» "
      "и разделите текст на части — так нужно меньше памяти. Или уменьшите «Контекст» ползунком.",
      "Not enough video memory. Turn on “Chunks” in the “AI MODEL” card and split the text "
@@ -3160,22 +3302,24 @@ _PAIRS += [
      "switch between them in the main window."),
     ("пересказ, перевод, разметка эмоций", "summaries, translation, emotion markers"),
     ("CPU или GPU", "CPU or GPU"),
-    ("Piper — быстрый голос", "Piper — fast voice"),
+    ("Piper — очень быстро", "Piper — very fast"),
+    ("без", "no"),
+    ("видеокарты", "video card"),
     ("Ирина и Руслан, работает на процессоре", "Irina and Ruslan, runs on the CPU"),
     ("≈126 МБ", "≈126 MB"),
-    ("Vox — качественный голос (рекомендуется)", "Vox — quality voice (recommended)"),
+    ("Vox — качественно (рекомендуется)", "Vox — quality (recommended)"),
     ("Клон голоса по образцу 5–15 секунд, 26 эмоций",
      "Voice clone from a 5–15 second sample, 26 emotions"),
     ("≈4,5 ГБ", "≈4.5 GB"),
     ("8 ГБ VRAM", "8 GB VRAM"),
-    ("Vox Turbo — быстрее", "Vox Turbo — faster"),
+    ("Vox Turbo — на 50% быстрее", "Vox Turbo — 50% faster"),
     ("Те же веса, быстрый движок: примерно на 50% быстрее",
      "Same weights, fast engine: about 50% faster"),
     ("те же веса", "same weights"),
     ("12 ГБ VRAM", "12 GB VRAM"),
-    ("Vox Tiny — лёгкий (только один голос)", "Vox Tiny — light (single voice)"),
-    ("Маленькая русская модель (0.5B)",
-     "Small Russian model (0.5B)"),
+    ("Vox Tiny — только один русский голос", "Vox Tiny — one Russian voice only"),
+    ("Маленькая русская модель (4 ГБ)",
+     "Small Russian model (4 GB)"),
     ("≈3 ГБ", "≈3 GB"),
     ("4 ГБ VRAM", "4 GB VRAM"),
     ("Qwen3-TTS 1.7B — выразительный", "Qwen3-TTS 1.7B — expressive"),
@@ -3409,13 +3553,17 @@ def _lang_optmenu(om):
     try:
         lab = getattr(om, "_text_label", None)
         if lab is not None:
-            lab.configure(text=_tr(om.get()))
+            # в списке голосов get() отдаёт имя файла — показываем красивое
+            lab.configure(text=_tr(_voice_pretty(om.get())))
     except Exception:
         pass
     dm = getattr(om, "_dropdown_menu", None)
     if dm is not None:
         try:
-            for i, val in enumerate(list(om.cget("values"))):
+            # для списка голосов cget("values") отдаёт имена файлов,
+            # а показывать надо EN-Ryan-high → берём отображаемый список
+            disp = list(getattr(om, "_values", None) or om.cget("values"))
+            for i, val in enumerate(disp):
                 dm.entryconfigure(i, label=_tr(val))
         except Exception:
             pass
@@ -3720,6 +3868,20 @@ class ModernTTSApp(*_APP_BASE):
 
     def __init__(self):
         super().__init__()
+        # Масштаб интерфейса — ДО первого виджета: CTk применяет scaling в момент
+        # создания виджета, поэтому читаем настройку и включаем её сразу.
+        self.ui_scale = self._load_ui_scale()
+        self._ui_scale_eff = self._fit_ui_scale(self.ui_scale)
+        if self._ui_scale_eff > UI_SCALE_MIN + 0.001:
+            try:
+                ctk.set_widget_scaling(self._ui_scale_eff)
+            except Exception:
+                pass
+        if os.environ.get("FAIR_SCALE_HANDOFF") == "1":
+            self.after(1500, self._takeover_mutex)
+        self._upd_banner = None
+        self.upd_muted = ""
+        self.after(5000, self._startup_update_check)   # тихая проверка версии на GitHub
         if _DND_OK:
             # в tkinterdnd2 0.4+ миксин DnDWrapper не инициализирует tkdnd сам —
             # грузим tcl-пакет tkdnd вручную (без этого drop_target_register падает)
@@ -3739,8 +3901,15 @@ class ModernTTSApp(*_APP_BASE):
         self.title(APP_TITLE)
         # 1240 — шапка текста с кнопками («Книга по голосам», «Добавить эмоции»,
         # «Ударение», «Файл», «Очистить») влезает целиком; меньше 1180 — кнопки сжимаются
-        self.geometry("1400x880")
-        self.minsize(1320, 720)   # 2.1: рейка + инспектор + документ + библиотека
+        _sc = getattr(self, "_ui_scale_eff", 1.0)
+        # высота окна НЕ растёт с масштабом (просьба Ярослава): 880 всегда,
+        # ширина может расти — иначе в узкую панель не влезет увеличенный текст
+        _w0 = min(int(1400 * _sc), int(self.winfo_screenwidth()) - 40)
+        self.geometry(f"{_w0}x880")
+        self.minsize(min(int(1320 * _sc), _w0), 720)   # 2.1: рейка + инспектор + документ + библиотека
+        if _sc > UI_SCALE_MIN + 0.001:
+            # CTk при создании окон сбрасывает geometry к minsize — доводим размер после старта
+            self.after(1200, self._apply_ui_geometry)
         self.configure(fg_color=COLOR_BG)
         self._init_fonts()
 
@@ -3754,7 +3923,7 @@ class ModernTTSApp(*_APP_BASE):
         self._turbo_ref_cache = {}       # файл эталона -> его латенты в движке
         self._turbo_loop_lock = threading.Lock()   # event loop движка — один поток в моменте
         self._vox_load_lock = threading.Lock()     # одна загрузка Vox за раз («Озвучить» ждёт фоновую, а не грузит вторую)
-        self.vox_variant = "turbo"       # "turbo" | "classic" | "tiny" — вкладка «⚙ Vox»
+        self.vox_variant = "turbo"       # "turbo" | "classic" | "tiny" | "voxen" — вкладка «⚙ Vox»
         self.current_engine = "Piper"
         self.current_tts_name = None
         # --- Qwen3-TTS (третий движок) ---
@@ -4199,15 +4368,19 @@ class ModernTTSApp(*_APP_BASE):
     # ---------------- голоса Piper: скачивание и импорт ----------------
     PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
     PIPER_VOICES = [
-        ("ru_RU-irina-medium", "Ирина · женский, русский",
+        ("ru_RU-irina-medium", "RU-Irina-medium",
          "/ru/ru_RU/irina/medium/ru_RU-irina-medium", "CC BY-NC-SA"),
-        ("ru_RU-ruslan-medium", "Руслан · мужской, русский",
+        ("ru_RU-ruslan-medium", "RU-Ruslan-medium",
          "/ru/ru_RU/ruslan/medium/ru_RU-ruslan-medium", "CC BY-NC-SA"),
-        ("en_US-amy-medium", "Amy · женский, английский",
+        ("en_US-ljspeech-high", "EN-Linda-high",
+         "/en/en_US/ljspeech/high/en_US-ljspeech-high", "public domain"),
+        ("en_US-ryan-high", "EN-Ryan-high",
+         "/en/en_US/ryan/high/en_US-ryan-high", "MIT (piper-voices)"),
+        ("en_US-amy-medium", "EN-Amy-medium",
          "/en/en_US/amy/medium/en_US-amy-medium", "public domain"),
-        ("en_GB-alan-medium", "Alan · мужской, английский",
+        ("en_GB-alan-medium", "EN-Alan-medium",
          "/en/en_GB/alan/medium/en_GB-alan-medium", "public domain"),
-        ("de_DE-thorsten-medium", "Thorsten · мужской, немецкий",
+        ("de_DE-thorsten-medium", "DE-Thorsten-medium",
          "/de/de_DE/thorsten/medium/de_DE-thorsten-medium", "CC BY-NC-SA"),
     ]
 
@@ -4469,12 +4642,29 @@ class ModernTTSApp(*_APP_BASE):
         nums = re.findall(r"\d+", str(v or ""))
         return tuple(int(x) for x in nums[:3]) or (0,)
 
+    def _gh_tag_via_web(self):
+        """Версия последнего релиза без API (у api.github.com лимит 60 запросов/час →
+        403). Просто читаем редирект /releases/latest → /releases/tag/vX.Y."""
+        import re as _re
+        url = f"https://github.com/{self.UPDATE_REPO}/releases/latest"
+        try:
+            r = requests.get(url, timeout=12, allow_redirects=False,
+                             headers={"User-Agent": "FAIR-updater"})
+            loc = r.headers.get("Location") or r.headers.get("location") or ""
+            m = _re.search(r"/releases/tag/([^/?#]+)", loc)
+            if m:
+                return m.group(1).lstrip("vV"), url, ""
+        except Exception:
+            pass
+        return None
+
     def _latest_release(self):
         """Последняя версия на GitHub: (версия, ссылка на релиз, текст ошибки)."""
         base = f"https://api.github.com/repos/{self.UPDATE_REPO}"
         try:
             r = requests.get(base + "/releases/latest", timeout=12,
-                             headers={"Accept": "application/vnd.github+json"})
+                             headers={"Accept": "application/vnd.github+json",
+                                      "User-Agent": "FAIR-updater"})
             if r.status_code == 200:
                 d = r.json()
                 return (str(d.get("tag_name") or "").lstrip("vV"),
@@ -4487,8 +4677,18 @@ class ModernTTSApp(*_APP_BASE):
                     return (str(t.get("name") or "").lstrip("vV"),
                             f"https://github.com/{self.UPDATE_REPO}/releases", "")
                 return ("", "", _tr("Релизов на GitHub пока нет"))
-            return ("", "", f"GitHub: HTTP {r.status_code}")
+            if r.status_code in (403, 429):
+                # лимит API исчерпан — берём версию со страницы релизов
+                web = self._gh_tag_via_web()
+                if web:
+                    return web
+                return ("", "", _tr("GitHub временно ограничил запросы — попробуйте позже"))
+            return (web[0], web[1], "") if (web := self._gh_tag_via_web()) else \
+                ("", "", f"GitHub: HTTP {r.status_code}")
         except Exception as e:
+            web = self._gh_tag_via_web()
+            if web:
+                return web
             return ("", "", _tr("Нет связи с GitHub: ") + str(e)[:80])
 
     def _open_settings(self):
@@ -4553,7 +4753,9 @@ class ModernTTSApp(*_APP_BASE):
             _screen_h = int(self.winfo_screenheight())
         except Exception:
             _screen_h = 900
-        dlg.geometry(f"884x{min(706, max(560, _screen_h - 140))}")
+        # 1010 по ширине: в списке моделей справа не хватало места подписям
+        # «сколько гигабайт требуется» (просьба Ярослава 09.12.26)
+        dlg.geometry(f"1010x{min(706, max(560, _screen_h - 140))}")
         _center_on_parent(dlg)
         dlg.resizable(False, False)
         dlg.transient(self)
@@ -4657,8 +4859,11 @@ class ModernTTSApp(*_APP_BASE):
         # ── страницы шагов ───────────────────────────────────────────────
         pages = []
 
-        def _page(title, subtitle):
-            pg = ctk.CTkFrame(right, fg_color="transparent")
+        def _page(title, subtitle, scroll=False):
+            # scroll=True — страница с полосой прокрутки (список моделей не влазит
+            # по высоте; просьба Ярослава 09.12.26)
+            pg = (ctk.CTkScrollableFrame(right, fg_color="transparent")
+                  if scroll else ctk.CTkFrame(right, fg_color="transparent"))
             ctk.CTkLabel(pg, text=_tr(title), font=("Georgia", 19, "bold"),
                          text_color=COLOR_TEXT_MAIN, anchor="w", justify="left"
                          ).pack(fill="x", padx=30, pady=(22, 3))
@@ -4669,7 +4874,7 @@ class ModernTTSApp(*_APP_BASE):
             return pg
 
         def _opt_row(parent, name, desc, size, need, var, locked=False, avail=True,
-                     guard=None):
+                     guard=None, need_bold=False):
             """Строка-опция в стиле макета: кружок, название с бейджем, описание,
             справа размер и требования. Клик по строке = выбор (мультивыбор)."""
             row = ctk.CTkFrame(parent, fg_color=COLOR_PANEL, corner_radius=10,
@@ -4702,10 +4907,14 @@ class ModernTTSApp(*_APP_BASE):
             sz = ctk.CTkLabel(rg, text=_tr(size), font=(FONT_FAMILY, 10, "bold"),
                               height=18, text_color=COLOR_TEXT_SEC, anchor="e",
                               justify="right")
-            sz.pack(anchor="e")
-            nd = ctk.CTkLabel(rg, text=_tr(need), font=(FONT_FAMILY, 9), height=16,
-                              text_color=COLOR_TEXT_SEC, anchor="e", justify="right")
-            nd.pack(anchor="e")
+            if str(size).strip():
+                sz.pack(anchor="e")
+            nd = ctk.CTkLabel(rg, text=_tr(need),
+                              font=(FONT_FAMILY, 10, "bold") if need_bold else (FONT_FAMILY, 9),
+                              height=16, text_color=COLOR_TEXT_SEC, anchor="e",
+                              justify="right")
+            if str(need).strip():
+                nd.pack(anchor="e")
             # Прогресс скачивания — прямо в строке модели (просьба Ярослава 17.11.26:
             # «полоска должна быть в самой строчке с моделью, а не отдельно сверху»).
             # По умолчанию скрыт; показывается на время загрузки, вместо требования
@@ -4759,7 +4968,8 @@ class ModernTTSApp(*_APP_BASE):
                     try:
                         self._pbar.pack_forget()
                         self._ptxt.pack_forget()
-                        if self._nd is not None:
+                        if (self._nd is not None
+                                and str(self._nd.cget("text")).strip()):
                             self._nd.pack(anchor="e")
                     except Exception:
                         pass
@@ -4859,6 +5069,9 @@ class ModernTTSApp(*_APP_BASE):
         pg2 = _page("Модели для озвучки",
                     "Движки синтеза речи и их требования к видеопамяти. Можно "
                     "поставить несколько и переключаться в главном окне.")
+        # список моделей не влазит по высоте — прокручиваемая область (09.12.26)
+        sbody = ctk.CTkScrollableFrame(pg2, fg_color="transparent", width=560)
+        sbody.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 4))
 
         def _qwen_size_installed(sz):
             old_sz = getattr(self, "qwen_size", "1.7B")
@@ -4880,56 +5093,57 @@ class ModernTTSApp(*_APP_BASE):
         _classic_l = bool(self._vox_installed())
         _turbo_l = bool(self._nano_installed())
         _tiny_l = bool(self._vox_extra_weights("tiny"))
-        _shtorm_l = bool(self._vox_extra_weights("shtorm"))
+        _voxen_l = bool(self._vox_extra_weights("voxen"))
         _q06_l = _qwen_size_installed("0.6B")
         _q17_l = _qwen_size_installed("1.7B")
 
         self._setup_vox_classic = ctk.BooleanVar(value=_classic_l or _vox_ok)
         self._setup_vox_turbo = ctk.BooleanVar(value=_turbo_l)
         self._setup_vox_tiny = ctk.BooleanVar(value=_tiny_l or (not _vox_ok and _small_ok))
-        self._setup_vox_shtorm = ctk.BooleanVar(value=_shtorm_l)
+        self._setup_vox_en = ctk.BooleanVar(value=_voxen_l)
         self._setup_q06 = ctk.BooleanVar(value=_q06_l or (_q06_ok and not _q17_ok))
         self._setup_q17 = ctk.BooleanVar(value=_q17_l or _q17_ok)
         self._setup_piper_var = ctk.BooleanVar(value=True)   # в комплекте — только для вида
 
-        _opt_row(pg2, "Piper — быстрый голос",
+        _opt_row(sbody, "Piper — очень быстро",
                  _tr("Ирина и Руслан, работает на процессоре"),
-                 _tr("≈126 МБ"), "CPU", self._setup_piper_var, locked=True)
+                 _tr("без"), _tr("видеокарты"), self._setup_piper_var, locked=True,
+                 need_bold=True)
         obj_classic = _opt_row(
-            pg2, "Vox — качественный голос (рекомендуется)",
+            sbody, "Vox — качественно (рекомендуется)",
             _tr("Клон голоса по образцу 5–15 секунд, 26 эмоций"),
             _tr("≈4,5 ГБ"), _tr("8 ГБ VRAM"), self._setup_vox_classic,
             locked=_classic_l, avail=_vox_ok or _classic_l)
-        obj_turbo = _opt_row(pg2, "Vox Turbo — быстрее",
+        obj_turbo = _opt_row(sbody, "Vox Turbo — на 50% быстрее",
                              _tr("Те же веса, быстрый движок: примерно на 50% быстрее"),
                              _tr("те же веса"), _tr("12 ГБ VRAM"), self._setup_vox_turbo,
                              locked=_turbo_l, avail=(_turbo_l or bool(gvram and gvram >= 12.0)))
-        obj_tiny = _opt_row(pg2, "Vox Tiny — лёгкий (только один голос)",
-                            _tr("Маленькая русская модель (0.5B)"),
+        obj_tiny = _opt_row(sbody, "Vox Tiny — только один русский голос",
+                            _tr("Маленькая русская модель (4 ГБ)"),
                             _tr("≈3 ГБ"), _tr("4 ГБ VRAM"), self._setup_vox_tiny,
                             locked=_tiny_l, avail=_tiny_l or _small_ok)
-        obj_shtorm = _opt_row(pg2, "Vox Shtorm — русский голос",
-                              _tr("Русская сборка VoxCPM2: ударения и омографы"),
-                              _tr("≈5 ГБ"), _tr("8 ГБ VRAM"), self._setup_vox_shtorm,
-                              locked=_shtorm_l, avail=_shtorm_l or _vox_ok)
+        obj_voxen = _opt_row(sbody, "Vox EN/中文 — английский и китайский",
+                             _tr("Базовая VoxCPM-0.5B: только английский и китайский"),
+                             _tr("≈1,6 ГБ"), _tr("4 ГБ VRAM"), self._setup_vox_en,
+                             locked=_voxen_l, avail=_voxen_l or _small_ok)
         self._setup_row_tiny = obj_tiny       # прогресс рисуем в самой строке
-        self._setup_row_shtorm = obj_shtorm
-        obj_q17 = _opt_row(pg2, "Qwen3-TTS 1.7B — выразительный",
+        self._setup_row_voxen = obj_voxen
+        obj_q17 = _opt_row(sbody, "Qwen3-TTS 1.7B — выразительный",
                            _tr("Клон голоса по образцу и дизайн голоса по описанию"),
                            _tr("≈13,5 ГБ"), _tr("6–8 ГБ VRAM"), self._setup_q17,
                            locked=_q17_l, avail=_q17_l or _q17_ok)
-        obj_q06 = _opt_row(pg2, "Qwen3-TTS 0.6B — лёгкий",
+        obj_q06 = _opt_row(sbody, "Qwen3-TTS 0.6B — лёгкий",
                            _tr("Лёгкая модель: клон голоса по образцу"),
                            _tr("≈5 ГБ"), _tr("4 ГБ VRAM"), self._setup_q06,
                            locked=_q06_l, avail=_q06_l or _q06_ok)
 
         if not gvram:
-            ctk.CTkLabel(pg2, text="⚠ " + _tr("нет видеокарты — Vox и Qwen недоступны"),
+            ctk.CTkLabel(sbody, text="⚠ " + _tr("нет видеокарты — Vox и Qwen недоступны"),
                          font=FONT_TINY, text_color=COLOR_RED, anchor="w",
                          justify="left", wraplength=524).pack(fill="x", padx=30,
                                                              pady=(2, 0))
         elif gvram < 8.0:
-            ctk.CTkLabel(pg2, text="⚠ " + _tr("видеопамяти меньше 8 ГБ — Vox не "
+            ctk.CTkLabel(sbody, text="⚠ " + _tr("видеопамяти меньше 8 ГБ — Vox не "
                                               "запустится: ему нужно 8 ГБ, Turbo — 12 ГБ, "
                                               "Tiny хватает 4 ГБ"),
                          font=FONT_TINY, text_color=COLOR_RED, anchor="w",
@@ -5053,10 +5267,6 @@ class ModernTTSApp(*_APP_BASE):
         ctk.CTkFrame(foot, fg_color=COLOR_BORDER, height=1).pack(fill="x", padx=30)
         frow = ctk.CTkFrame(foot, fg_color="transparent")
         frow.pack(fill="x", padx=30, pady=12)
-        ctk.CTkLabel(frow, text="🔒 " + _tr("Всё считается на этом компьютере. "
-                                            "Ни одна строка не уходит в сеть."),
-                     font=(FONT_FAMILY, 9), text_color=COLOR_TEXT_SEC, anchor="w",
-                     justify="left", wraplength=190).pack(side="left")
         btn_primary = ctk.CTkButton(frow, text=_primary_text(_state["step"]),
                                     width=(176 if settings_mode else 150),
                                     height=36, corner_radius=8, font=FONT_SUBHEADER,
@@ -5263,7 +5473,7 @@ class ModernTTSApp(*_APP_BASE):
                                                   "попробуйте ещё раз"))
                         return
                 if (self._setup_vox_turbo.get() or self._setup_vox_classic.get()
-                        or self._setup_vox_tiny.get()) \
+                        or self._setup_vox_tiny.get() or self._setup_vox_en.get()) \
                         and not self._vox_installed() and not self._setup_cancel.is_set():
                     _state["row"] = obj_classic
                     self._ui(obj_classic.progress_show)
@@ -5331,25 +5541,22 @@ class ModernTTSApp(*_APP_BASE):
                         if not self._setup_cancel.is_set():
                             set_info(_tr("Vox Tiny не установлен: ") + str(e)[-160:])
                     self._ui(obj_tiny.progress_hide)
-                if self._setup_vox_shtorm.get() and not self._vox_extra_weights("shtorm") \
+                if self._setup_vox_en.get() and not self._vox_extra_weights("voxen") \
                         and not self._setup_cancel.is_set():
-                    _si = self.VOX_EXTRA_VARIANTS["shtorm"]
-                    self._ui(obj_shtorm.progress_show)
+                    _ve = self.VOX_EXTRA_VARIANTS["voxen"]
+                    self._ui(obj_voxen.progress_show)
                     try:
                         self._hf_download_progress(
-                            _si["repo"], os.path.join(self.BASE_DIR, _si["local"]),
-                            _tr("Vox Shtorm"),
-                            lambda t: obj_shtorm.progress(None, t),
-                            lambda v: obj_shtorm.progress(v))
-                        if self._vox_extra_weights("shtorm") and not self._setup_cancel.is_set():
-                            self.vox_variant = "shtorm"     # выбран — на нём и работаем
-                            self.save_settings()
+                            _ve["repo"], os.path.join(self.BASE_DIR, _ve["local"]),
+                            _tr("Vox EN/中文"),
+                            lambda t: obj_voxen.progress(None, t),
+                            lambda v: obj_voxen.progress(v))
                     except Exception as e:
                         failed["v"] = True
-                        _flog(f"Vox Shtorm: ошибка — {e}")
+                        _flog(f"Vox EN/中文: ошибка — {e}")
                         if not self._setup_cancel.is_set():
-                            set_info(_tr("Vox Shtorm не установлен: ") + str(e)[-160:])
-                    self._ui(obj_shtorm.progress_hide)
+                            set_info(_tr("Vox EN/中文 не установлен: ") + str(e)[-160:])
+                    self._ui(obj_voxen.progress_hide)
                 _q_sizes = [s for s, on in (("0.6B", self._setup_q06.get()),
                                             ("1.7B", self._setup_q17.get())) if on]
                 if _q_sizes and not self._setup_cancel.is_set():
@@ -5744,6 +5951,150 @@ class ModernTTSApp(*_APP_BASE):
         FONT_READ = (serif, 15)
         FONT_DISPLAY = (serif, 26)
         FONT_SECTION = (fam, 9, "bold")
+
+    # ---------- масштаб интерфейса (08.12.26) ----------
+    def _load_ui_scale(self):
+        """Масштаб из settings.json — читаем ДО создания виджетов."""
+        try:
+            fp = os.path.join(DATA_DIR, "settings.json")
+            with open(fp, encoding="utf-8") as f:
+                v = float(json.load(f).get("ui_scale", 1.0) or 1.0)
+        except Exception:
+            v = 1.0
+        return max(UI_SCALE_MIN, min(UI_SCALE_MAX, round(v, 2)))
+
+    def _fit_ui_scale(self, scale):
+        """Не даём окну вылезти за экран: база 1400×880, масштаб режем по шагу 10 %."""
+        try:
+            sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
+        except Exception:
+            return max(UI_SCALE_MIN, min(UI_SCALE_MAX, scale))
+        fit = min((sw - 60) / 1400.0, (sh - 90) / 880.0)
+        fit = int(fit * 10) / 10.0
+        fit = max(UI_SCALE_MIN, min(UI_SCALE_MAX, fit))
+        return max(UI_SCALE_MIN, min(scale, fit))
+
+    def _ui_scale_step(self, delta):
+        """A+ / A−: шаг 10 %, 100…200 %. Применяется после перезапуска."""
+        cur = round(float(getattr(self, "ui_scale", 1.0)) + delta, 2)
+        cur = max(UI_SCALE_MIN, min(UI_SCALE_MAX, cur))
+        if abs(cur - getattr(self, "ui_scale", 1.0)) < 0.001:
+            return
+        self.ui_scale = cur
+        self.save_settings()
+        _lim = self._fit_ui_scale(cur)
+        msg = f"Масштаб интерфейса {int(round(cur * 100))} % — перезапуск…"
+        if _lim < cur - 0.001:
+            msg = (f"Масштаб {int(round(cur * 100))} %, но экран позволяет "
+                   f"{int(round(_lim * 100))} % — применю его. Перезапуск…")
+        self.update_status(msg)
+        self.after(700, self._restart_app)
+
+    def _restart_app(self):
+        """Перезапуск с новым масштабом БЕЗ пустого экрана: сначала стартует новая
+        копия (env FAIR_SCALE_HANDOFF=1), старая закрывается, когда её окно появилось."""
+        try:
+            import subprocess
+            env = dict(os.environ)
+            env["FAIR_SCALE_HANDOFF"] = "1"
+            if getattr(sys, "frozen", False):
+                args = [sys.executable] + sys.argv[1:]
+            else:
+                args = [sys.executable] + sys.argv
+            self._restart_proc = subprocess.Popen(args, cwd=os.getcwd(), env=env, close_fds=True)
+        except Exception as e:
+            messagebox.showerror("FAIR", f"Не удалось перезапустить: {e}")
+            return
+        self._await_new_window()
+
+    def _await_new_window(self, deadline=12.0):
+        """Ждём окно новой копии (другой PID) и только потом закрываем старую."""
+        import time as _t
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        me = os.getpid()
+        t0 = _t.time()
+
+        def check():
+            found = []
+
+            def cb(h, _):
+                if not u.IsWindowVisible(h):
+                    return True
+                n = u.GetWindowTextLengthW(h)
+                if n:
+                    b = ctypes.create_unicode_buffer(n + 1)
+                    u.GetWindowTextW(h, b, n + 1)
+                    if b.value == APP_TITLE:
+                        pid = wintypes.DWORD()
+                        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+                        if pid.value != me:
+                            found.append(h)
+                return True
+
+            CB = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cb)
+            u.EnumWindows(CB, 0)
+            if found:
+                self.destroy()
+                return
+            proc = getattr(self, "_restart_proc", None)
+            if proc is not None and proc.poll() is not None:
+                # новая копия упала — остаёмся в этой, говорим честно
+                messagebox.showerror("FAIR", "Новая копия не запустилась — масштаб "
+                                             "применится при следующем открытии.")
+                return
+            if _t.time() - t0 > deadline:
+                messagebox.showerror("FAIR", "Новая копия не появилась за 12 секунд — "
+                                             "остаюсь в текущей.")
+                return
+            self.after(150, check)
+
+        self.after(150, check)
+
+    def _takeover_mutex(self, tries=40):
+        """Новая копия после смены масштаба забирает мьютекс, когда старая закрылась."""
+        global _SINGLETON_MUTEX
+        if _SINGLETON_MUTEX:
+            return
+        try:
+            from ctypes import wintypes
+            k = ctypes.windll.kernel32
+            k.CreateMutexW.restype = wintypes.HANDLE
+            k.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+            h = k.CreateMutexW(None, True, "Local\\FAIR21_FreeAIReader_single")
+            if h and k.GetLastError() != 183:      # ERROR_ALREADY_EXISTS
+                _SINGLETON_MUTEX = h
+                return
+            if h:
+                k.CloseHandle(h)
+        except Exception:
+            pass
+        if tries > 0:
+            self.after(250, lambda: self._takeover_mutex(tries - 1))
+
+    def _apply_ui_geometry(self):
+        """Довести размер окна до масштаба после старта CTk (он сбрасывает на minsize)."""
+        try:
+            sc = float(getattr(self, "_ui_scale_eff", 1.0))
+            if sc <= UI_SCALE_MIN + 0.001:
+                return
+            sw, sh = int(self.winfo_screenwidth()), int(self.winfo_screenheight())
+            w = min(int(1400 * sc), sw - 40)
+            h = 880                       # высота фиксирована — не растёт с масштабом
+            self.geometry(f"{w}x{h}")
+        except Exception:
+            pass
+
+    def _sync_zoom_buttons(self):
+        s = float(getattr(self, "ui_scale", 1.0))
+        for b, on in ((getattr(self, "rail_zoom_out", None), s > UI_SCALE_MIN + 0.001),
+                      (getattr(self, "rail_zoom_in", None), s < UI_SCALE_MAX - 0.001)):
+            if b is None:
+                continue
+            try:
+                b.configure(state="normal" if on else "disabled")
+            except Exception:
+                pass
 
     def _load_theme(self):
         """Тема из настроек: «light» или «dark». Тёмная скрыта — THEMES_ENABLED."""
@@ -6362,6 +6713,15 @@ class ModernTTSApp(*_APP_BASE):
                                  ((20, 58), (20, 76)), ((20, 76), (38, 76)),
                                  ((58, 76), (76, 76)), ((76, 76), (76, 58))):
                         d.line([a, b], fill=ink, width=w, joint="curve")
+                elif what == "zoom_in":      # лупа с плюсом — крупнее интерфейс
+                    d.ellipse([16, 16, 62, 62], outline=ink, width=6)
+                    d.line([(58, 58), (82, 82)], fill=ink, width=8)
+                    d.line([(31, 39), (47, 39)], fill=ink, width=5)
+                    d.line([(39, 31), (39, 47)], fill=ink, width=5)
+                elif what == "zoom_out":     # лупа с минусом — мельче интерфейс
+                    d.ellipse([16, 16, 62, 62], outline=ink, width=6)
+                    d.line([(58, 58), (82, 82)], fill=ink, width=8)
+                    d.line([(31, 39), (47, 39)], fill=ink, width=5)
                 elif what == "gear":
                     import math as _m
                     cx = cy = 48.0
@@ -6374,7 +6734,7 @@ class ModernTTSApp(*_APP_BASE):
                 return im.resize((20, 20), Image.LANCZOS)
 
             self._rail_cache = {}
-            for k in ("logo", "plus", "lib", "mic", "cpu", "focus", "gear"):
+            for k in ("logo", "plus", "lib", "mic", "cpu", "focus", "gear", "zoom_in", "zoom_out"):
                 im = icon(k)
                 self._rail_cache[k] = ctk.CTkImage(light_image=im, dark_image=im, size=(20, 20))
         except Exception as e:
@@ -6429,9 +6789,9 @@ class ModernTTSApp(*_APP_BASE):
         self.rail_logo = ctk.CTkButton(self.rail, text="", image=self._rail_img("logo"),
                                        width=32, height=32, corner_radius=10,
                                        fg_color="transparent", hover_color=COLOR_SELECT,
-                                       command=self._open_donate_page)
+                                       command=self._about_dialog)
         self.rail_logo.pack(pady=(2, 12))
-        self._tip(self.rail_logo, "FAIR 2.1 · поблагодарить автора")
+        self._tip(self.rail_logo, f"{APP_TITLE} · " + _tr("О приложении"))
 
         def mk(key, title, cmd):
             b = ctk.CTkButton(self.rail, text="", image=self._rail_img(key), width=32, height=32,
@@ -6450,7 +6810,13 @@ class ModernTTSApp(*_APP_BASE):
         self.rail_voices = mk("mic", _tr("Голоса"), self._rail_voices_click)
         self.rail_focus = mk("focus", _tr("Фокус: Ctrl+B"), self._toggle_focus)
         ctk.CTkFrame(self.rail, fg_color="transparent").pack(fill="both", expand=True)
+        # масштаб интерфейса — прямо над шестерёнкой (08.12.26)
+        self.rail_zoom_in = mk("zoom_in", _tr("Увеличить интерфейс"),
+                               lambda: self._ui_scale_step(UI_SCALE_STEP))
+        self.rail_zoom_out = mk("zoom_out", _tr("Уменьшить интерфейс"),
+                                lambda: self._ui_scale_step(-UI_SCALE_STEP))
         self.rail_settings = mk("gear", _tr("Настройки"), self._open_settings)
+        self._sync_zoom_buttons()
         self._rail_mark(None)
 
     def _rail_mark(self, active):
@@ -6569,8 +6935,8 @@ class ModernTTSApp(*_APP_BASE):
                 except Exception:
                     mb = 0
                 sub = (f"{mb:.0f} МБ · " + _tr("в комплекте")) if mb else _tr("в комплекте")
-                out.append({"name": name, "kind": "Piper", "sub": sub,
-                            "vid": None, "custom": False})
+                out.append({"name": name, "title": _piper_pretty(name), "kind": "Piper",
+                            "sub": sub, "vid": None, "custom": False})
         elif eng == "Qwen":
             for disp in sorted(QWEN_DISPLAY):
                 _sid, gen, desc = QWEN_BY_DISPLAY.get(disp, ("", "", ""))
@@ -6603,7 +6969,8 @@ class ModernTTSApp(*_APP_BASE):
 
         head = ctk.CTkFrame(card, width=1, fg_color="transparent")
         head.grid(row=0, column=0, sticky="w", padx=(10, 4), pady=(7, 0))
-        name_lbl = ctk.CTkLabel(head, text=ent["name"], font=(FONT_FAMILY, 12, "bold"),
+        name_lbl = ctk.CTkLabel(head, text=ent.get("title") or ent["name"],
+                                font=(FONT_FAMILY, 12, "bold"),
                                 text_color=COLOR_TEXT_MAIN, anchor="w")
         name_lbl.pack(side="left")
         # галочка есть всегда, показывается/прячется без пересборки списка (16.11.26):
@@ -8381,8 +8748,9 @@ class ModernTTSApp(*_APP_BASE):
         self.qwen_seed_var = ctk.StringVar(value="0")
         self.qwen_fixed_var = ctk.BooleanVar(value=False)
 
-        # как верхний список «Сжатие»: тот же CTkOptionMenu и те же цвета
-        self.tts_combo = ctk.CTkOptionMenu(voice_row, values=[], font=FONT_SMALL, height=30,
+        # как верхний список «Сжатие»: тот же CTkOptionMenu и те же цвета;
+        # класс _VoiceOptionMenu показывает «EN-Ryan-high», внутри хранит имя файла
+        self.tts_combo = _VoiceOptionMenu(voice_row, values=[], font=FONT_SMALL, height=30,
                                            corner_radius=3, command=self.on_tts_change,
                                            fg_color=COLOR_CARD2, button_color=COLOR_FILL_SOFT,
                                            button_hover_color=COLOR_SELECT, text_color=COLOR_TEXT_MAIN,
@@ -8401,6 +8769,7 @@ class ModernTTSApp(*_APP_BASE):
                                          button_hover_color=COLOR_BRAND_HOVER, fg_color=COLOR_BORDER)
         self.rate_slider.grid(row=0, column=1, sticky="ew", padx=7)
         self.rate_slider.set(1.0)
+        _no_wheel_slider(self.rate_slider)   # колесо мыши не меняет скорость (просьба 09.12.26)
         self.rate_label = ctk.CTkLabel(self.rate_row, text="×1.0", font=(FONT_FAMILY, 10, "bold"),
                                        text_color=COLOR_TEXT_MAIN, width=36, anchor="e")
         self.rate_label.grid(row=0, column=2, sticky="e")
@@ -12833,23 +13202,29 @@ class ModernTTSApp(*_APP_BASE):
         return None
 
     def _vox_extra_weights(self, kind):
-        """Веса дополнительного варианта Vox (tiny/shtorm): локальная папка или кэш HF.
+        """Веса дополнительного варианта Vox (tiny/voxen): локальная папка или кэш HF.
         Готовым считаем только набор с config.json И файлом весов — иначе недокачанная
-        папка (в ней бывает служебный .cache) выглядела бы установленной."""
+        папка (в ней бывает служебный .cache) выглядела бы установленной.
+        У базовой VoxCPM-0.5B веса лежат в pytorch_model.bin (+ audiovae.pth), поэтому
+        принимаем оба формата."""
         info = self.VOX_EXTRA_VARIANTS.get(kind)
         if not info:
             return None
+        _weights = ("model.safetensors", "pytorch_model.bin")
+
+        def _ok(path):
+            return (os.path.isfile(os.path.join(path, "config.json"))
+                    and any(os.path.isfile(os.path.join(path, w)) for w in _weights))
+
         local = os.path.join(self.BASE_DIR, info["local"])
-        if (os.path.isfile(os.path.join(local, "config.json"))
-                and os.path.isfile(os.path.join(local, "model.safetensors"))):
+        if _ok(local):
             return local
         hub = os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub")
         snaps = os.path.join(hub, info["cache"], "snapshots")
         if os.path.isdir(snaps):
             for snap in sorted(os.listdir(snaps), reverse=True):
                 path = os.path.join(snaps, snap)
-                if (os.path.isfile(os.path.join(path, "config.json"))
-                        and os.path.isfile(os.path.join(path, "model.safetensors"))):
+                if _ok(path):
                     return path
         return None
 
@@ -13338,7 +13713,7 @@ class ModernTTSApp(*_APP_BASE):
             print(f"⚠️ панель моделей: {e}")
             return
         var = {"tiny": getattr(self, "_setup_vox_tiny", None),
-               "shtorm": getattr(self, "_setup_vox_shtorm", None)}.get(kind)
+               "voxen": getattr(self, "_setup_vox_en", None)}.get(kind)
         try:
             if var is not None:
                 var.set(True)
@@ -13499,8 +13874,8 @@ class ModernTTSApp(*_APP_BASE):
                 ("classic", "🎧 Vox", _tr("обычный вариант — достаточно 8 ГБ видеопамяти")),
                 ("tiny", self.VOX_EXTRA_VARIANTS["tiny"]["title"],
                  _tr(self.VOX_EXTRA_VARIANTS["tiny"]["hint"])),
-                ("shtorm", self.VOX_EXTRA_VARIANTS["shtorm"]["title"],
-                 _tr(self.VOX_EXTRA_VARIANTS["shtorm"]["hint"]))):
+                ("voxen", self.VOX_EXTRA_VARIANTS["voxen"]["title"],
+                 _tr(self.VOX_EXTRA_VARIANTS["voxen"]["hint"]))):
             fr = ctk.CTkFrame(dlg, fg_color="transparent")
             fr.pack(fill="x", padx=14, pady=4)
             _inst = self._vox_var_installed(kind)
@@ -13525,7 +13900,7 @@ class ModernTTSApp(*_APP_BASE):
                          justify="left", wraplength=430, text=desc).pack(side="left", padx=(12, 0))
         ctk.CTkLabel(dlg, font=FONT_TINY, text_color=COLOR_RED, anchor="w", justify="left",
                      wraplength=560,
-                     text=_tr("⚠ Vox — от 8 ГБ · Vox Tiny — лёгкий · Vox Turbo — от 12 ГБ")
+                     text=_tr("⚠ Vox — от 8 ГБ · Vox Tiny и Vox EN/中文 — лёгкие (4 ГБ) · Vox Turbo — от 12 ГБ")
                      ).pack(fill="x", padx=14, pady=(10, 0))
         ctk.CTkLabel(dlg, font=FONT_TINY, text_color=COLOR_TEXT_SEC, anchor="w", justify="left",
                      wraplength=560,
@@ -13544,12 +13919,15 @@ class ModernTTSApp(*_APP_BASE):
 
     def _vox_speed_factor(self):
         """Множитель скорости чтения: Turbo сам говорит в естественном темпе;
-        Tiny (16 кГц) приводится к эталонным 24 кГц FAIR; классика — исторический «×2»."""
+        Tiny и Vox EN/中文 (16 кГц) приводятся к эталонным 24 кГц FAIR; классика — исторический «×2»."""
         v = self._vox_variant_effective()
         if v == "turbo":
             return 1.0
         if v == "tiny":
             return VOX_TINY_SPEED
+        info = self.VOX_EXTRA_VARIANTS.get(v) or {}
+        if info.get("sr"):
+            return float(info["sr"]) / 24000.0
         return VOX_BASE_SPEED
 
     def _vox_generate(self, text, ref_path, ref_text, fast=False, actual_rate=1.0,
@@ -13643,6 +14021,15 @@ class ModernTTSApp(*_APP_BASE):
     def _vox_synth_chunk(self, ch_clean, ref_wav, ref_text, fast, actual_rate, depth=0):
         """Синтез фразы. Если Vox выдал подозрительно короткое аудио — фраза делится
         пополам и синтезируется по частям (на коротких фразах модель не глотает хвост)."""
+        if (self._vox_variant_effective() == "voxen"
+                and not getattr(self, "_voxen_lang_noted", False)
+                and re.search(r"[А-Яа-яЁё]", ch_clean or "")):
+            self._voxen_lang_noted = True
+            try:
+                self.after(0, lambda: self.update_status(
+                    "⚠ Vox EN/中文: только английский и китайский — русский текст читается с акцентом"))
+            except Exception:
+                pass
         out = self._vox_generate(ch_clean, ref_wav, ref_text, fast=fast, actual_rate=actual_rate)
         arr, sr = self._vox_to_int16(out)
         need = int(sr * max(0.3, len(ch_clean) * 0.035))
@@ -15221,6 +15608,8 @@ class ModernTTSApp(*_APP_BASE):
         try:
             data = {
                 "engine": self.current_engine,
+                "ui_scale": float(getattr(self, "ui_scale", 1.0)),
+                "upd_muted": str(getattr(self, "upd_muted", "") or ""),
                 "llm_model": self._actual_llm(),
                 "tts_voice": self.tts_combo.get(),
                 "preset": self.preset_menu.get(),
@@ -15451,7 +15840,22 @@ class ModernTTSApp(*_APP_BASE):
         self.rate_label.configure(text=f"×{rate:.1f}")
         self.vox_fast_var.set(bool(data.get("vox_fast", False)))
         vv = str(data.get("vox_variant") or "turbo").lower()
-        self.vox_variant = vv if vv in ("turbo", "classic", "tiny", "shtorm") else "turbo"
+        self.vox_variant = vv if vv in ("turbo", "classic", "tiny", "voxen") else "turbo"
+        try:
+            self.ui_scale = max(UI_SCALE_MIN, min(UI_SCALE_MAX,
+                                                 round(float(data.get("ui_scale", 1.0) or 1.0), 2)))
+        except Exception:
+            self.ui_scale = 1.0
+        try:
+            self.after(0, self._sync_zoom_buttons)
+        except Exception:
+            pass
+        self.upd_muted = str(data.get("upd_muted") or "")
+        if float(getattr(self, "ui_scale", 1.0)) > float(getattr(self, "_ui_scale_eff", 1.0)) + 0.001:
+            _want = int(round(float(self.ui_scale) * 100))
+            _got = int(round(float(self._ui_scale_eff) * 100))
+            self.after(1500, lambda: self.update_status(
+                f"Масштаб {_want} % не влезает в экран — открыл {_got} %"))
         qc = data.get("qwen_cfg")
         if isinstance(qc, dict):   # подкрученные параметры движка Qwen
             for key in ("device", "precision", "language"):
@@ -17166,6 +17570,334 @@ class ModernTTSApp(*_APP_BASE):
             self.update_status("❤️ Открыта страница поддержки")
         except Exception as e:
             messagebox.showerror("Поддержка", str(e), parent=self)
+
+    # ---------- «О приложении» и обновление по кнопке (08.12.26) ----------
+    ABOUT_APPS = (
+        ("plannertate", "PlannerTaTe",
+         "Граф-планировщик: задачи, связи и напоминания на одном холсте. "
+         "Версии для ПК и Android, синхронизация с телефоном.",
+         "https://github.com/yaroslav-softcode/PlannerTaTe/releases",
+         "https://plannertate.netlify.app/"),
+        ("pastepen", "Paste Pen",
+         "Рисование поверх любых окон: заметки от руки, фигуры, текст и картинки, "
+         "скриншоты с удалением фона.",
+         "https://github.com/yaroslav-softcode/paste-pen/releases",
+         "https://pastepen-app.netlify.app/"),
+    )
+
+    def _open_url(self, url):
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception as e:
+            messagebox.showerror(_tr("Ссылка"), str(e), parent=self)
+
+    def _about_dialog(self):
+        """Окно «О приложении»: автор, другие приложения со скриншотами и обновление по кнопке."""
+        old = getattr(self, "_about_dlg", None)
+        try:
+            if old is not None and old.winfo_exists():
+                old.lift(); old.focus_force(); return
+        except Exception:
+            pass
+        dlg = ctk.CTkToplevel(self)
+        self._about_dlg = dlg
+        dlg.title(_tr("О приложении"))
+        dlg.geometry("600x760")
+        _center_on_parent(dlg)
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.grab_set()
+        try:
+            _apply_dialog_icon(dlg)
+        except Exception:
+            pass
+        dlg.configure(fg_color=COLOR_BG)
+
+        # шапка (не прокручивается)
+        head = ctk.CTkFrame(dlg, fg_color="transparent")
+        head.pack(fill="x", padx=18, pady=(14, 6))
+        try:
+            from PIL import Image
+            p = self._asset_path("rail_logo.png")
+            if not os.path.isfile(p):
+                p = self._asset_path("app.ico")
+            im = Image.open(p).convert("RGBA")
+            im.thumbnail((64, 64), Image.LANCZOS)
+            self._about_logo_img = ctk.CTkImage(light_image=im, dark_image=im, size=(56, 56))
+            ctk.CTkLabel(head, text="", image=self._about_logo_img).pack(side="left", padx=(0, 12))
+        except Exception:
+            pass
+        titles = ctk.CTkFrame(head, fg_color="transparent")
+        titles.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(titles, text="FAIR — Free AI Reader", font=FONT_HEADER,
+                     text_color=COLOR_HEAD, anchor="w").pack(fill="x")
+        ctk.CTkLabel(titles, text=_tr("Версия") + f" {APP_VERSION}", font=FONT_SMALL,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x")
+
+        # низ (кнопки) — фиксирован
+        btns = ctk.CTkFrame(dlg, fg_color="transparent")
+        btns.pack(fill="x", padx=18, pady=(2, 12), side="bottom")
+        ctk.CTkButton(btns, text=_tr("Закрыть"), height=30, corner_radius=3, width=110,
+                      fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN, command=dlg.destroy).pack(side="right")
+        dlg.bind("<Escape>", lambda e: dlg.destroy())
+
+        # прокручиваемое тело: описания, обновление, карточки приложений со скриншотами
+        body = ctk.CTkScrollableFrame(dlg, fg_color="transparent", width=540, height=560)
+        body.pack(fill="both", expand=True, padx=10, pady=(0, 2))
+
+        ctk.CTkLabel(body, text=_tr("Сокращает статьи, документы и книги с помощью ИИ "
+                                    "и озвучивает их: Vox, Qwen и Piper. "
+                                    "Клон голоса по образцу, эмоции, книга по голосам."),
+                     font=FONT_SMALL, text_color=COLOR_TEXT_MAIN, justify="left",
+                     anchor="w", wraplength=500).pack(fill="x", padx=8, pady=(0, 8))
+
+        # --- обновление (как в PlannerTaTe: проверка и установка по кнопке) ---
+        upd = ctk.CTkFrame(body, fg_color=COLOR_CARD, corner_radius=8, border_width=1,
+                           border_color=COLOR_BORDER)
+        upd.pack(fill="x", padx=4, pady=(0, 8))
+        ctk.CTkLabel(upd, text=_tr("Обновления"), font=FONT_TINY,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=12, pady=(8, 0))
+        upd_lbl = ctk.CTkLabel(upd, text=_tr("Проверьте, есть ли новая версия на GitHub."),
+                               font=FONT_SMALL, text_color=COLOR_TEXT_MAIN, anchor="w",
+                               justify="left", wraplength=470)
+        upd_lbl.pack(fill="x", padx=12)
+        upd_row = ctk.CTkFrame(upd, fg_color="transparent")
+        upd_row.pack(fill="x", padx=12, pady=(6, 8))
+        upd_row2 = ctk.CTkFrame(upd, fg_color="transparent")   # появится только с кнопкой установки
+        btn_chk = ctk.CTkButton(upd_row, text=_tr("Проверить обновления"), height=28,
+                                corner_radius=3, width=170, fg_color="transparent",
+                                border_width=1, border_color=COLOR_BORDER,
+                                hover_color=COLOR_SELECT, text_color=COLOR_TEXT_MAIN)
+        btn_chk.pack(side="left")
+        ctk.CTkButton(upd_row, text="❤ " + _tr("Благодарить"), height=28, corner_radius=3,
+                      width=150, fg_color="transparent", hover_color=COLOR_SELECT,
+                      border_width=1, border_color=COLOR_BORDER,
+                      text_color=COLOR_ACCENT,
+                      command=self._open_donate_dialog).pack(side="left", padx=(8, 0))
+        btn_inst = ctk.CTkButton(upd_row2, text=_tr("Установить и перезапустить"), height=28,
+                                 corner_radius=3, width=210, fg_color=COLOR_BRAND,
+                                 hover_color=COLOR_BRAND_HOVER, text_color=COLOR_ON_ACCENT)
+        state = {"asset": None}
+
+        def do_install():
+            asset = state.get("asset")
+            if not asset:
+                return
+            btn_inst.configure(state="disabled", text=_tr("Скачиваю обновление…"))
+            upd_lbl.configure(text=_tr("Скачиваю обновление…"))
+
+            def work():
+                ok, msg = self._download_installer(
+                    asset, lambda d, t: self._ui(lambda: upd_lbl.configure(
+                        text=f"{_tr('Скачиваю обновление…')} {int(100 * d / t) if t else 0} %")))
+                self._ui(lambda: upd_lbl.configure(text=msg))
+                if ok:
+                    self._ui(lambda: btn_inst.configure(text=_tr("Скачано, проверяю файл…")))
+                    self._ui(lambda: self.update_status(_tr(
+                        "Обновление готово — программа закроется и перезапустится.")))
+                    self.after(1200, self._run_installer_and_exit)
+                else:
+                    self._ui(lambda: btn_inst.configure(state="normal",
+                                                        text=_tr("Установить и перезапустить")))
+            threading.Thread(target=work, daemon=True).start()
+
+        def do_check():
+            btn_chk.configure(state="disabled", text=_tr("Проверяю…"))
+            upd_lbl.configure(text=_tr("Смотрю GitHub…"))
+            btn_inst.pack_forget()
+            upd_row2.pack_forget()
+
+            def work():
+                ver, url, size, sha = self._update_asset_info()
+
+                def apply():
+                    btn_chk.configure(state="normal", text=_tr("Проверить обновления"))
+                    if ver and self._version_tuple(ver) > self._version_tuple(APP_VERSION):
+                        if url:
+                            state["asset"] = {"version": ver, "url": url, "size": size, "sha256": sha}
+                            upd_lbl.configure(text="🎉 " + _tr("Доступна версия") + f" {ver}")
+                            upd_row2.pack(fill="x", padx=12, pady=(0, 8))
+                            btn_inst.pack(side="left")
+                        else:
+                            upd_lbl.configure(text="🎉 " + _tr("Доступна версия") + f" {ver} · "
+                                              + _tr("В релизе нет установщика — открою страницу загрузки."))
+                            self._open_url(f"https://github.com/{self.UPDATE_REPO}/releases")
+                    elif ver:
+                        upd_lbl.configure(text="✅ " + _tr("Установлена актуальная версия."))
+                    else:
+                        upd_lbl.configure(text="⚠ " + _tr("Нет связи с GitHub"))
+                self._ui(apply)
+            threading.Thread(target=work, daemon=True).start()
+
+        btn_chk.configure(command=do_check)
+        btn_inst.configure(command=do_install)
+
+        # --- автор ---
+        card = ctk.CTkFrame(body, fg_color=COLOR_CARD, corner_radius=8, border_width=1,
+                            border_color=COLOR_BORDER)
+        card.pack(fill="x", padx=4, pady=(0, 8))
+        ctk.CTkLabel(card, text=_tr("Автор приложения"), font=FONT_TINY,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=12, pady=(8, 0))
+        ctk.CTkLabel(card, text=_tr("Ярослав Хмелёв"), font=FONT_SUBHEADER,
+                     text_color=COLOR_HEAD, anchor="w").pack(fill="x", padx=12)
+        ctk.CTkLabel(card, text=_tr("Независимый разработчик PlannerTaTe, FAIR и Paste Pen."),
+                     font=FONT_SMALL, text_color=COLOR_TEXT_MAIN, anchor="w", justify="left",
+                     wraplength=470).pack(fill="x", padx=12, pady=(0, 8))
+
+        ctk.CTkLabel(body, text=_tr("Другие приложения автора"), font=FONT_TINY,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=12, pady=(2, 4))
+        for key, name, desc, repo, site in self.ABOUT_APPS:
+            c = ctk.CTkFrame(body, fg_color=COLOR_CARD, corner_radius=8, border_width=1,
+                             border_color=COLOR_BORDER)
+            c.pack(fill="x", padx=4, pady=(0, 8))
+            ctk.CTkLabel(c, text=name, font=FONT_SUBHEADER, text_color=COLOR_HEAD,
+                         anchor="w").pack(fill="x", padx=12, pady=(6, 4))
+            try:
+                from PIL import Image
+                ip = self._asset_path(os.path.join("about", f"{key}.png"))
+                if os.path.isfile(ip):
+                    shot = Image.open(ip).convert("RGBA")
+                    img = ctk.CTkImage(light_image=shot, dark_image=shot,
+                                       size=(shot.width, shot.height))
+                    cache = getattr(self, "_about_shots", None) or {}
+                    cache[key] = img
+                    self._about_shots = cache
+                    ctk.CTkLabel(c, text="", image=img).pack(pady=(0, 6))
+            except Exception as e:
+                print(f"⚠️ о приложении: скриншот {key}: {e}")
+            ctk.CTkLabel(c, text=_tr(desc), font=FONT_SMALL, text_color=COLOR_TEXT_MAIN,
+                         anchor="w", justify="left", wraplength=470).pack(fill="x", padx=12)
+            row = ctk.CTkFrame(c, fg_color="transparent")
+            row.pack(fill="x", padx=12, pady=(4, 8))
+            ctk.CTkButton(row, text=_tr("Скачать"), height=26, corner_radius=3, width=110,
+                          fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+                          text_color=COLOR_TEXT_MAIN,
+                          command=lambda u=repo: self._open_url(u)).pack(side="left")
+            ctk.CTkButton(row, text=_tr("Сайт"), height=26, corner_radius=3, width=90,
+                          fg_color="transparent", hover_color=COLOR_SELECT, border_width=1,
+                          border_color=COLOR_BORDER, text_color=COLOR_TEXT_MAIN,
+                          command=lambda u=site: self._open_url(u)).pack(side="left", padx=(8, 0))
+
+        # подгоняем окно под содержимое (скриншоты + прокрутка), но не выше экрана
+        try:
+            dlg.update_idletasks()
+            w = min(720, max(600, dlg.winfo_reqwidth() + 6))
+            h = min(int(self.winfo_screenheight() * 0.86), max(740, dlg.winfo_reqheight() + 6))
+            dlg.geometry(f"{w}x{h}")
+            _center_on_parent(dlg)
+        except Exception:
+            pass
+
+    def _update_asset_info(self):
+        """(версия, url установщика, размер, sha256) последнего релиза GitHub."""
+        import re as _re
+        base = f"https://api.github.com/repos/{self.UPDATE_REPO}/releases/latest"
+        try:
+            r = requests.get(base, timeout=15, headers={"Accept": "application/vnd.github+json",
+                                                        "User-Agent": "FAIR-updater"})
+            if r.status_code != 200:
+                web = self._gh_tag_via_web()      # API-лимит (403): версия со страницы релизов
+                return (web[0], None, 0, "") if web else (None, None, 0, "")
+            d = r.json()
+            ver = str(d.get("tag_name") or "").lstrip("vV")
+            for a in d.get("assets") or []:
+                name = str(a.get("name") or "")
+                url = str(a.get("browser_download_url") or "")
+                if not name.lower().endswith(".exe") or "setup" not in name.lower():
+                    continue
+                if not url.startswith(f"https://github.com/{self.UPDATE_REPO}/releases/download/"):
+                    continue
+                digest = str(a.get("digest") or "")
+                m = _re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
+                return (ver, url, int(a.get("size") or 0), m.group(1).lower() if m else "")
+            return (ver, None, 0, "")
+        except Exception:
+            return (None, None, 0, "")
+
+    def _download_installer(self, asset, on_bytes):
+        """Скачать и проверить установщик. (ok, текст для окна)."""
+        import hashlib, tempfile
+        url = asset["url"]
+        path = os.path.join(tempfile.gettempdir(), os.path.basename(url.split("?")[0]))
+        try:
+            self._fetch_file(url, path, on_bytes)
+        except Exception as e:
+            return False, _tr("Не удалось скачать обновление: ") + str(e)[:120]
+        try:
+            size = os.path.getsize(path)
+            if asset.get("size") and size != asset["size"]:
+                return False, _tr("Файл обновления не прошёл проверку — скачайте заново.")
+            if asset.get("sha256"):
+                h = hashlib.sha256()
+                with open(path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+                if h.hexdigest().lower() != asset["sha256"]:
+                    os.remove(path)
+                    return False, _tr("Файл обновления не прошёл проверку — скачайте заново.")
+        except Exception as e:
+            return False, str(e)[:120]
+        self._pending_installer = path
+        return True, _tr("Обновление готово — программа закроется и перезапустится.")
+
+    def _run_installer_and_exit(self):
+        """Запустить установщик Inno тихо и закрыть приложение."""
+        import subprocess
+        path = getattr(self, "_pending_installer", None)
+        if not path or not os.path.isfile(path):
+            return
+        try:
+            subprocess.Popen([path, "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                             close_fds=True)
+        except Exception as e:
+            messagebox.showerror("FAIR", f"Не удалось запустить установщик: {e}")
+            return
+        self.destroy()
+
+    def _startup_update_check(self):
+        """Через 5 секунд после старта — тихая проверка GitHub (без установки)."""
+        def work():
+            latest, _url, err = self._latest_release()
+            if err or not latest:
+                return
+            try:
+                if self._version_tuple(latest) > self._version_tuple(APP_VERSION):
+                    self._ui(lambda: self._show_update_banner(latest))
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_update_banner(self, version):
+        if getattr(self, "upd_muted", "") == version:
+            return
+        if getattr(self, "_upd_banner", None) is not None:
+            return
+        bar = ctk.CTkFrame(self, fg_color=COLOR_CARD, corner_radius=8, border_width=1,
+                           border_color=COLOR_BORDER)
+        bar.place(relx=0.5, y=8, anchor="n")
+        lbl = ctk.CTkLabel(bar, text=f"🎉 {_tr('Доступна версия')} {version} "
+                                     f"{_tr('· нажмите, чтобы обновить')}",
+                           font=FONT_SMALL, text_color=COLOR_TEXT_MAIN)
+        lbl.pack(side="left", padx=(12, 6), pady=6)
+        ctk.CTkButton(bar, text="×", width=22, height=22, corner_radius=4,
+                      fg_color="transparent", hover_color=COLOR_SELECT,
+                      text_color=COLOR_TEXT_SEC,
+                      command=lambda: self._mute_update_banner(version)).pack(side="right", padx=(0, 6))
+        for w in (bar, lbl):
+            w.bind("<Button-1>", lambda e: self._about_dialog(), add="+")
+        self._upd_banner = bar
+        self.update_status(f"🎉 {_tr('Доступна версия')} {version}")
+
+    def _mute_update_banner(self, version):
+        self.upd_muted = version
+        try:
+            self._upd_banner.destroy()
+        except Exception:
+            pass
+        self._upd_banner = None
+        self.save_settings()
 
     def _open_donate_dialog(self):
         DonateDialog(self, self._donate_paid)
@@ -19062,6 +19794,10 @@ def ensure_single_instance(quiet=False):
             _SINGLETON_MUTEX = handle             # держим до конца процесса
             return True
         kernel32.CloseHandle(handle)
+        if os.environ.get("FAIR_SCALE_HANDOFF") == "1":
+            # Смена масштаба: новая копия стартует, пока старая ещё на экране.
+            # Мьютекс перехватим позже (_takeover_mutex), когда старая закроется.
+            return True
         _activate_existing_window()
         if not (quiet or os.environ.get("FAIR_SILENT_SINGLETON") == "1"):
             ctypes.windll.user32.MessageBoxW(

@@ -14,6 +14,7 @@ models/
 models_f5/
 models_llm/
 models_vox/
+models_vox_en/
 voices/
 tools/
 _removed_kokoro/

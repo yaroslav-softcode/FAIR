@@ -24,6 +24,9 @@ datas += [
     (os.path.join(SRC, "titlebar_clear.ico"), "."),
     (os.path.join(SRC, "titlebar_arrow.ico"), "."),
     (os.path.join(SRC, "rail_logo.png"), "."),
+    # скриншоты для окна «О приложении» (PlannerTaTe и Paste Pen)
+    (os.path.join(SRC, "about", "plannertate.png"), "about"),
+    (os.path.join(SRC, "about", "pastepen.png"), "about"),
     # голоса кладём в дистрибутив: английский (LJSpeech, public domain) и два русских
     # (Irina/Ruslan, CC BY-NC-SA — атрибуция в THIRD-PARTY.md, продажа запрещена)
     (os.path.join(SRC, "models", "en_US-ljspeech-high.onnx"), "piper"),
@@ -113,7 +116,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="FAIR 2.1",
+    name="FAIR 2.2",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
