@@ -1095,8 +1095,9 @@ class DonateDialog(ctk.CTkToplevel):
             ctk.CTkLabel(row, text=prices[i], font=FONT_SUBHEADER,
                          text_color=COLOR_TEXT_MAIN).grid(row=0, column=1, sticky="e")
             ctk.CTkLabel(row, text=tier[1], font=FONT_TINY,
-                         text_color=COLOR_TEXT_SEC).grid(row=1, column=0, columnspan=2,
-                                                         sticky="w")
+                         text_color=COLOR_TEXT_SEC, justify="left",
+                         wraplength=330).grid(row=1, column=0, columnspan=2,
+                                              sticky="w")
 
         ctk.CTkButton(body, text="Оплатить", height=36, corner_radius=R_PANEL,
                       font=FONT_SUBHEADER, fg_color="#c6763a", hover_color="#a95f2c",
@@ -1105,6 +1106,16 @@ class DonateDialog(ctk.CTkToplevel):
         ctk.CTkLabel(body, text="Это добровольная поддержка: приложение остаётся бесплатным.",
                      font=FONT_TINY, text_color=COLOR_TEXT_SEC, wraplength=390,
                      justify="center").pack(pady=(0, 14))
+
+        # высота окна по содержимому: длинные подписи уровней выпихивали
+        # кнопку «Оплатить» за нижний край окна (09.12.26)
+        try:
+            self.update_idletasks()
+            h = max(430, self.winfo_reqheight() + 4)
+            self.geometry(f"460x{min(h, int(self.winfo_screenheight() * 0.9))}")
+            _center_on_parent(self)
+        except Exception:
+            pass
 
     def _pay(self):
         try:
@@ -8193,9 +8204,9 @@ class ModernTTSApp(*_APP_BASE):
                 return
 
     def _sync_docbar_voice(self):
-        """Чип голоса в строке документа: «Алсу · VOX»."""
+        """Чип голоса в строке документа: «EN-Ryan-high · PIPER»."""
         try:
-            voice = self.tts_combo.get() or "—"
+            voice = _voice_pretty(self.tts_combo.get() or "—")
             eng = (self.current_engine or "").upper()
             self.doc_voice_chip.configure(text=f"{voice} · {eng}" if eng else voice)
         except Exception:
@@ -8212,7 +8223,8 @@ class ModernTTSApp(*_APP_BASE):
         m = tk.Menu(self, tearoff=0)
         cur = self.tts_combo.get()
         for v in values:
-            m.add_command(label=("● " if v == cur else "   ") + v,
+            # показываем красивое имя, а выбираем файл
+            m.add_command(label=("● " if v == cur else "   ") + _voice_pretty(v),
                           command=lambda val=v: self._docbar_pick_voice(val))
         try:
             x = self.doc_voice_chip.winfo_rootx()
@@ -8255,7 +8267,7 @@ class ModernTTSApp(*_APP_BASE):
             e = self._lib_entry()
             title = (e or {}).get("title") or (self.crumb_cur.cget("text") if hasattr(self, "crumb_cur") else "")
             self.player_title.configure(text=title or _tr("Готов к озвучке"))
-            voice = self.tts_combo.get() if hasattr(self, "tts_combo") else ""
+            voice = _voice_pretty(self.tts_combo.get()) if hasattr(self, "tts_combo") else ""
             bits = [b for b in (voice, (self.current_engine or "").upper()) if b]
             self.player_sub.configure(text=" · ".join(bits) + (f" · {self._lib_dur(sec)}" if words else ""))
         except Exception:
@@ -15953,7 +15965,8 @@ class ModernTTSApp(*_APP_BASE):
         else:
             self.apply_preset(preset)
 
-        self.update_status(f"✅ Настройки восстановлены: {engine}, «{self.tts_combo.get()}».")
+        self.update_status(f"✅ Настройки восстановлены: {engine}, "
+                           f"«{_voice_pretty(self.tts_combo.get())}».")
 
     def _apply_engine(self, value):
         self.current_engine = value
@@ -16293,7 +16306,8 @@ class ModernTTSApp(*_APP_BASE):
             self.update_status("Движок: Qwen3-TTS (GPU).")
             self._qwen_prepare()
         else:
-            self.update_status(f"Движок: Piper (CPU). Голос: «{self.tts_combo.get()}»")
+            self.update_status(f"Движок: Piper (CPU). Голос: "
+                               f"«{_voice_pretty(self.tts_combo.get())}»")
         self.save_settings()
         if getattr(self, "_voices_on", False):
             self._voices_fill()          # панель голосов показывает голоса НОВОГО движка
