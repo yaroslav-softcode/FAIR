@@ -1413,6 +1413,18 @@ class VoiceRecorderDialog(ctk.CTkToplevel):
         tb.bind("<KeyPress>", self._paste_by_keycode, add="+")
         self._load_slot()
         self.after(120, self._focus_text)
+        # Окно под содержимое: при масштабе интерфейса > 100 % фиксированная
+        # высота 656 px обрезала нижние кнопки (кнопка «Эмоции» пропадала, 09.12.26)
+        try:
+            self.update_idletasks()
+            w = max(int(self._base_geo.split("x")[0]), int(self.winfo_reqwidth()) + 4)
+            h = max(int(self._base_geo.split("x")[1]), int(self.winfo_reqheight()) + 4)
+            h = min(h, int(self.winfo_screenheight() * 0.9))
+            self._base_geo = f"{w}x{h}"
+            self.geometry(self._base_geo)
+            _center_on_parent(self)
+        except Exception:
+            pass
 
     # ---------- правая колонка эмоций ----------
 
@@ -9882,7 +9894,7 @@ class ModernTTSApp(*_APP_BASE):
         def show(v):
             s = int(round(float(v)))
             val_lbl.configure(text=f"{s:+d}" if s else "0",
-                              text_color=COLOR_TEXT_MAIN if s == 0 else COLOR_ACCENT_SOFT)
+                              text_color=COLOR_TEXT_MAIN)   # любое значение — тёмным (09.12.26)
             parts = []
             if _voice_steps:
                 parts.append((_tr("голос"), _voice_steps))
@@ -10194,7 +10206,7 @@ class ModernTTSApp(*_APP_BASE):
         def store(v):
             s = max(-5, min(5, int(round(float(v)))))
             val_lbl.configure(text=f"{s:+d}" if s else "0",
-                              text_color=COLOR_TEXT_MAIN if s == 0 else COLOR_ACCENT_SOFT)
+                              text_color=COLOR_TEXT_MAIN)   # любое значение — тёмным (09.12.26)
             if s:
                 self.book_gain[name] = s
             else:
@@ -10241,14 +10253,36 @@ class ModernTTSApp(*_APP_BASE):
 
         foot = ctk.CTkFrame(wrap, fg_color="transparent")
         foot.pack(fill="x", pady=(12, 0))
+        # ровные промежутки: [растяжка][▶][8px][■][8px][Готово][растяжка]
+        foot.grid_columnconfigure(0, weight=1)
+        foot.grid_columnconfigure(6, weight=1)
         ctk.CTkButton(foot, text="▶  " + _tr("Прослушать"), width=130, height=30, corner_radius=3,
                       cursor="hand2",
                       fg_color=COLOR_BRAND, hover_color=COLOR_BRAND_HOVER,
-                      text_color=COLOR_ON_ACCENT, command=play_sample).pack(side="left")
+                      text_color=COLOR_ON_ACCENT,
+                      command=play_sample).grid(row=0, column=1)
+        # ■ стоп — рядом с прослушиванием (просьба Ярослава 09.12.26)
+        ctk.CTkButton(foot, text="■", width=36, height=30, corner_radius=3,
+                      cursor="hand2", font=(FONT_FAMILY, 11, "bold"),
+                      fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN,
+                      command=self._voice_preview_stop).grid(row=0, column=3, padx=(8, 8))
         ctk.CTkButton(foot, text=_tr("Готово"), width=100, height=30, corner_radius=3,
                       fg_color="transparent", border_width=1, border_color=COLOR_BORDER,
-                      text_color=COLOR_TEXT_SEC, command=save_and_close).pack(side="right")
-        dlg.after(160, play_sample)
+                      text_color=COLOR_TEXT_SEC,
+                      command=save_and_close).grid(row=0, column=5)
+        # Готово не должно обрезаться при масштабе интерфейса >100 % (09.12.26):
+        # окно подгоняем под фактическую ширину/высоту содержимого
+        try:
+            dlg.update_idletasks()
+            w = max(380, int(dlg.winfo_reqwidth()) + 6)
+            h = max(262, int(dlg.winfo_reqheight()) + 6)
+            dlg.geometry(f"{w}x{h}")
+            _center_on_parent(dlg)
+        except Exception:
+            pass
+        # Автопрослушивания при открытии окна больше нет: звук — только по кнопке
+        # «▶ Прослушать» (просьба Ярослава 09.12.26)
 
     def _voice_preview_stop(self):
         self._voice_preview_on = False
