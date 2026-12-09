@@ -3227,6 +3227,7 @@ _PAIRS += [
     ("Это не персонаж", "This is not a character"),
     ("▶ Прослушать голос", "▶ Listen to the voice"),
     ("Ударения персонажа", "Character stress"),
+    ("Ударение для персонажа…", "Stress for the character…"),
     ("Ударение запоминается для этого персонажа и звучит во всём его тексте.",
      "The stress is remembered for this character and applies to all of their text."),
     ("Например: замок", "For example: zamok"),
@@ -9699,6 +9700,95 @@ class ModernTTSApp(*_APP_BASE):
         self.update_status(f"Фрагмент {idx + 1} · {it.get('speaker')} — "
                            f"правый клик: сменить персонажа или текст")
 
+    def _book_word_span(self, tb, pos):
+        """Слово под позицией в списке фрагментов → (idx, начало, конец, слово)
+        в ИСХОДНОМ тексте фрагмента. В списке текст показан с нормализованными
+        пробелами (« ».join(split())), поэтому строим карту «символ списка →
+        символ исходника» и берём слово точно по ней (без догадок по счёту слов)."""
+        try:
+            line, col = (int(x) for x in str(pos).split("."))
+        except Exception:
+            return None
+        idx = line - 1
+        if not (0 <= idx < len(self.book_items)):
+            return None
+        it = self.book_items[idx]
+        name = it.get("speaker") or self.BOOK_AUTHOR
+        head_len = 8                      # "▶" + " " + 4 цифры + 2 пробела
+        off = head_len + len(self._book_short(name, 13)) + 1
+        shown = tb.get(f"{line}.0", f"{line}.end")
+        if col < off or off >= len(shown):
+            return None
+        local = col - off
+        # карта: индекс в нормализованном тексте -> индекс в исходном
+        orig = it.get("text") or ""
+        norm_chars, norm_map = [], []
+        prev_ws = False
+        for i, ch in enumerate(orig):
+            if ch.isspace():
+                if prev_ws:
+                    continue
+                norm_chars.append(" ")
+                norm_map.append(i)
+                prev_ws = True
+            else:
+                norm_chars.append(ch)
+                norm_map.append(i)
+                prev_ws = False
+        norm = "".join(norm_chars)
+        if not norm:
+            return None
+        local = max(0, min(local, len(norm) - 1))
+        # знак ударения U+0301 — часть слова (иначе повторная расстановка
+        # заменяла одну гласную целым словом и слово «удлинялось», 09.12.26)
+        _cls = r"[А-Яа-яЁёA-Za-z\u0301]"
+        # границы слова вокруг local
+        if not re.match(_cls, norm[local]):
+            m2 = re.match(_cls + "+", norm[local:])
+            if not m2:
+                m1 = re.search(_cls + "+$", norm[:local + 1])
+                if not m1:
+                    return None
+                s_n, e_n = m1.start(), m1.end()
+            else:
+                s_n, e_n = local, local + len(m2.group())
+        else:
+            s_n = local
+            while s_n > 0 and re.match(_cls, norm[s_n - 1]):
+                s_n -= 1
+            e_n = local + 1
+            while e_n < len(norm) and re.match(_cls, norm[e_n]):
+                e_n += 1
+        word = norm[s_n:e_n]
+        if not word:
+            return None
+        start = norm_map[s_n]
+        end = norm_map[e_n - 1] + 1
+        return idx, start, end, orig[start:end]
+
+    def _book_stress_in_text(self):
+        """ПКМ по слову в книге → «Поставить ударение…»: знак вставляется прямо
+        в текст фрагмента (видно в списке и в озвучке). Просьба Ярослава 09.12.26."""
+        tb = getattr(getattr(self, "book_view", None), "_textbox", None)
+        if tb is None:
+            return
+        pos = getattr(self, "_book_click_pos", "") or ""
+        span = self._book_word_span(tb, pos) if pos else None
+        if not span:
+            self.update_status(_tr("⚠ Щёлкните слово в тексте фрагмента — "
+                                   "из него берём ударение"))
+            return
+        idx, s, e, word = span
+
+        def apply(v):
+            it = self.book_items[idx]
+            it["text"] = (it.get("text") or "")[:s] + v + (it.get("text") or "")[e:]
+            self._book_sel = idx
+            self._book_render_view()
+            self.update_status(_tr("✅ Ударение поставлено") + f": {v}")
+
+        self._stress_choose(tb, pos, parent=self, on_pick=apply)
+
     def _book_on_menu(self, event):
         idx = self._book_line_at(event)
         if idx is None or not (0 <= idx < len(self.book_items)):
@@ -9721,6 +9811,8 @@ class ModernTTSApp(*_APP_BASE):
         m.add_cascade(label=_tr("Персонаж"), menu=sub)
         _spk_now = it.get("speaker") or self.BOOK_AUTHOR
         m.add_command(label=_tr("Поставить ударение…"),
+                      command=self._book_stress_in_text)
+        m.add_command(label=_tr("Ударение для персонажа…"),
                       command=lambda s=_spk_now: self._book_stress_from_cursor(s))
         m.add_command(label=_tr("Изменить текст…"),
                       command=lambda i=idx: self._book_edit_fragment(i))
