@@ -35,20 +35,42 @@ datas += [
     (os.path.join(SRC, "models", "ru_RU-irina-medium.onnx.json"), "piper"),
     (os.path.join(SRC, "models", "ru_RU-ruslan-medium.onnx"), "piper"),
     (os.path.join(SRC, "models", "ru_RU-ruslan-medium.onnx.json"), "piper"),
+    # Голос Райана встроен в комплект (просьба Ярослава 10.12.26): при первом запуске
+    # _seed_bundled_voices копирует его в models/, докачивать не нужно.
+    (os.path.join(SRC, "models", "en_US-ryan-high.onnx"), "piper"),
+    (os.path.join(SRC, "models", "en_US-ryan-high.onnx.json"), "piper"),
     # встроенные образцы голосов Vox: «Алсу» и «Джон» —
     # приложение регистрирует их в слотах при первом запуске
     (os.path.join(SRC, "voices_builtin", "alsu_ref.wav"), "voices_builtin"),
     (os.path.join(SRC, "voices_builtin", "john_ref.wav"), "voices_builtin"),
-    # эмоции Алсу, записанные с микрофона (синтезированные в дистрибутив не идут) —
-    # досеиваются к её слоту при первом запуске и при обновлении
-    (os.path.join(SRC, "voices_builtin", "alsu_emo_radostnyy.wav"), "voices_builtin"),
-    (os.path.join(SRC, "voices_builtin", "alsu_emo_strogiy.wav"), "voices_builtin"),
+    # 26 эмоций Алсу: 9 записаны с микрофона, 17 синтезированы (решение Ярослава
+    # 10.12.26). Досеиваются к её слоту при первом запуске и при обновлении.
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_dramatichnyy.wav"), "voices_builtin"),
     (os.path.join(SRC, "voices_builtin", "alsu_emo_gnevnyy.wav"), "voices_builtin"),
-    (os.path.join(SRC, "voices_builtin", "alsu_emo_nezhnyy.wav"), "voices_builtin"),
-    (os.path.join(SRC, "voices_builtin", "alsu_emo_veselyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_grustnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_ironichnyy.wav"), "voices_builtin"),
     (os.path.join(SRC, "voices_builtin", "alsu_emo_ispugannyy.wav"), "voices_builtin"),
     (os.path.join(SRC, "voices_builtin", "alsu_emo_komandnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_laskovyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_monotonnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_nezhnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_pechalnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_plachuschiy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_radostnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_sarkastichnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_sereznyy.wav"), "voices_builtin"),
     (os.path.join(SRC, "voices_builtin", "alsu_emo_shepotom.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_spokoynyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_strogiy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_tosklivyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_trevozhnyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_udivlennyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_ustalyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_veselyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_vostorzhennyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_vozmuschennyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_zabotlivyy.wav"), "voices_builtin"),
+    (os.path.join(SRC, "voices_builtin", "alsu_emo_zloy.wav"), "voices_builtin"),
     # MCP-мост к Гермесу: исходник кладём рядом с exe (отладка; рабочий — fair_mcp.exe)
     (os.path.join(SRC, "fair_mcp.py"), "."),
     # инструкция «как подключить FAIR к Hermes по MCP» — для другого компьютера

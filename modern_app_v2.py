@@ -4455,25 +4455,61 @@ class ModernTTSApp(*_APP_BASE):
     BUILTIN_VOX_VOICES = (
         {"name": "Алсу", "file": "alsu_ref.wav",
          "text": "Привет. Это образец моего голоса для синтеза речи.",
-         # записанные с микрофона эмоции Алсу (alsu_emo_*.wav едут в установщике);
-         # синтезированные образцы в дистрибутив не попадают никогда
+         # 26 эмоций Алсу: 9 записаны с микрофона, 17 синтезированы (решение Ярослава
+         # 10.12.26 — для Алсу едут и синтезированные; для других голосов правило прежнее)
          "emos": {
              "радостный": {"file": "alsu_emo_radostnyy.wav",
                            "text": "Ура! Наконец-то получилось! Это же здорово, правда?"},
-             "строгий": {"file": "alsu_emo_strogiy.wav",
-                         "text": "Проверь за собой. Сделай так как следует, потом я проверю."},
-             "гневный": {"file": "alsu_emo_gnevnyy.wav",
-                         "text": "Это возмутительно! Так с людьми поступать нельзя!"},
-             "нежный": {"file": "alsu_emo_nezhnyy.wav",
-                        "text": "Как же я тебя люблю… Ты мой самый родной человек."},
              "весёлый": {"file": "alsu_emo_veselyy.wav",
-                         "text": "Ой, как здорово! Обожаю такие дни, просто праздник какой-то!"},
+                           "text": "Ой, как здорово! Обожаю такие дни, просто праздник какой-то!"},
+             "восторженный": {"file": "alsu_emo_vostorzhennyy.wav",
+                           "text": "Невероятно! Это лучшая новость за весь месяц!"},
+             "нежный": {"file": "alsu_emo_nezhnyy.wav",
+                           "text": "Как же я тебя люблю… Ты мой самый родной человек."},
+             "заботливый": {"file": "alsu_emo_zabotlivyy.wav",
+                           "text": "Ты поел? Надень шапку, на улице холодно. И шарф не забудь."},
+             "грустный": {"file": "alsu_emo_grustnyy.wav",
+                           "text": "Мне так грустно… Всё как будто потухло, и ничего не радует."},
+             "печальный": {"file": "alsu_emo_pechalnyy.wav",
+                           "text": "Как же это всё печально… Ничего уже не вернуть."},
+             "плачущий": {"file": "alsu_emo_plachuschiy.wav",
+                           "text": "Ну как же так… Я не могу, я просто плачу от этого."},
+             "злой": {"file": "alsu_emo_zloy.wav",
+                           "text": "Сколько можно! Я уже сто раз это повторял!"},
+             "гневный": {"file": "alsu_emo_gnevnyy.wav",
+                           "text": "Это возмутительно! Так с людьми поступать нельзя!"},
              "испуганный": {"file": "alsu_emo_ispugannyy.wav",
-                            "text": "Господи… Что это было? Там кто-то есть, я что-то слышала!"},
+                           "text": "Господи… Что это было? Там кто-то есть, я слышала!"},
+             "тревожный": {"file": "alsu_emo_trevozhnyy.wav",
+                           "text": "А вдруг не получится? Мне правда очень неспокойно."},
+             "строгий": {"file": "alsu_emo_strogiy.wav",
+                           "text": "Проверь за собой. Сделай как следует, потом я проверю."},
+             "серьёзный": {"file": "alsu_emo_sereznyy.wav",
+                           "text": "Давай по делу. Вопрос серьёзный, и решать его будем сейчас."},
              "командный": {"file": "alsu_emo_komandnyy.wav",
                            "text": "Все остановились и слушают. Работаем по плану, время пошло."},
+             "спокойный": {"file": "alsu_emo_spokoynyy.wav",
+                           "text": "Так. Спокойно. Всё под контролем, всё будет хорошо."},
+             "монотонный": {"file": "alsu_emo_monotonnyy.wav",
+                           "text": "Сегодня обычный день. Утро, работа, вечер. Всё своим чередом."},
+             "усталый": {"file": "alsu_emo_ustalyy.wav",
+                           "text": "Я выжат полностью… Давай отложим это до завтра."},
              "шёпотом": {"file": "alsu_emo_shepotom.wav",
-                         "text": "Тссс… Говорю совсем тихо, чтобы никто случайно не услышал."},
+                           "text": "Тссс… Говорю совсем тихо, чтобы никто случайно не услышал."},
+             "удивлённый": {"file": "alsu_emo_udivlennyy.wav",
+                           "text": "Не может быть! Это правда ты? Вот так сюрприз!"},
+             "саркастичный": {"file": "alsu_emo_sarkastichnyy.wav",
+                           "text": "Ну конечно. Гениально. Как же я сразу не догадался."},
+             "драматичный": {"file": "alsu_emo_dramatichnyy.wav",
+                           "text": "И тогда всё рухнуло… Осталось только ждать, что будет дальше."},
+             "ироничный": {"file": "alsu_emo_ironichnyy.wav",
+                           "text": "Отличная работа. Просто идеально. В следующий раз будет лучше."},
+             "ласковый": {"file": "alsu_emo_laskovyy.wav",
+                           "text": "Иди ко мне, родной. Я согрею тебя, всё уже хорошо."},
+             "тоскливый": {"file": "alsu_emo_tosklivyy.wav",
+                           "text": "Эх… Так не хватает прошлого вечера, всё как будто не так."},
+             "возмущённый": {"file": "alsu_emo_vozmuschennyy.wav",
+                           "text": "Это ни в какие ворота! Так поступать просто недопустимо."},
          }},
         {"name": "Джон", "file": "john_ref.wav",
          "text": "What is something that recently moved you?"},
@@ -4524,13 +4560,13 @@ class ModernTTSApp(*_APP_BASE):
         """Досеивает эмоции встроенных голосов (у «Алсу» — записанные с микрофона).
 
         Отдельный учёт от самих голосов: «Алсу» у старого пользователя уже посеяна,
-        а эмоции к ней должны доехать обновлением. Маркер seeded_builtin_emo хранит
+        а эмоции к ней должны доехать обновлением. Маркер seeded_builtin_emo_v2 хранит
         имена голосов; эмоции, которые пользователь записал сам, не перезаписываются,
         а уже посеянную и затем удалённую эмоцию повторный запуск не воскрешает.
         Отсутствующий (удалённый/заменённый) голос не трогаем — как и с голосами.
         """
         try:
-            seeded = [str(n).strip() for n in (getattr(self, "seeded_builtin_emo", None) or [])
+            seeded = [str(n).strip() for n in (getattr(self, "seeded_builtin_emo_v2", None) or [])
                       if str(n).strip()]
             low = {s.lower() for s in seeded}
             by_file = {}
@@ -4571,7 +4607,7 @@ class ModernTTSApp(*_APP_BASE):
             if added:
                 parts = [f"{n} — {len(ls)}" for n, ls in added.items()]
                 self.update_status(f"✅ {_tr('Эмоции добавлены')}: {', '.join(parts)}")
-            self.seeded_builtin_emo = seeded
+            self.seeded_builtin_emo_v2 = seeded
         except Exception as e:
             print(f"⚠️ Эмоции встроенных голосов: {e}")
 
@@ -15795,7 +15831,7 @@ class ModernTTSApp(*_APP_BASE):
                 "voices_seeded": bool(getattr(self, "voices_seeded", False)),
                 "builtin_vox_seeded": bool(getattr(self, "builtin_vox_seeded", False)),
                 "seeded_builtin_voices": list(getattr(self, "seeded_builtin_voices", None) or []),
-                "seeded_builtin_emo": list(getattr(self, "seeded_builtin_emo", None) or []),
+                "seeded_builtin_emo_v2": list(getattr(self, "seeded_builtin_emo_v2", None) or []),
                 "vox_offer_done": bool(getattr(self, "vox_offer_done", False)),
             }
             tmp = self.SETTINGS_FILE + ".tmp"
@@ -15937,7 +15973,7 @@ class ModernTTSApp(*_APP_BASE):
         self.builtin_vox_seeded = bool(data.get("builtin_vox_seeded", False))
         self.seeded_builtin_voices = [str(x) for x in (data.get("seeded_builtin_voices") or [])
                                       if str(x).strip()]
-        self.seeded_builtin_emo = [str(x) for x in (data.get("seeded_builtin_emo") or [])
+        self.seeded_builtin_emo_v2 = [str(x) for x in (data.get("seeded_builtin_emo_v2") or [])
                                    if str(x).strip()]
         self._seed_builtin_vox_voices()
 
