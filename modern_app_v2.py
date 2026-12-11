@@ -634,8 +634,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.3"
-APP_TITLE = "FAIR 2.3"
+APP_VERSION = "2.3.1"
+APP_TITLE = "FAIR 2.3.1"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -3436,6 +3436,14 @@ _PAIRS += [
     ("Полный вид", "Full view"),
     ("Выйти из фокуса", "Exit focus"),
     ("Голоса: выберите голос для движка", "Voices: pick a voice for the engine"),
+    ("Скачивание", "Download"),
+    ("Скачивается", "Downloading"),
+    ("среда и пакеты", "environment and packages"),
+    ("МБ/с", "MB/s"),
+    ("Скачается с интернета один раз — прогресс, скорость и остаток появятся внизу окна.",
+     "Downloaded from the internet once — progress, speed and time left appear at the bottom of the window."),
+    ("Движки большие (3–13,5 ГБ) и скачиваются один раз. Прогресс, скорость и остаток времени — внизу окна.",
+     "The engines are large (3–13.5 GB) and downloaded once. Progress, speed and time left appear at the bottom of the window."),
 ]
 
 TR_RU_EN = dict(_PAIRS)
@@ -4320,6 +4328,13 @@ class ModernTTSApp(*_APP_BASE):
                     done = have
                     grand = total + (cuda_approx if need_cuda else 0)
                     drawn = 0.0
+                    t0 = time.time()
+                    start_done = done
+
+                    def _eta_text(sec):
+                        sec = int(max(0, sec))
+                        return (f"{sec // 60} мин" if sec >= 60 else f"{sec} с")
+
                     ui(set_info, f"{done / 1048576:,.0f} / {grand / 1048576:,.0f} "
                                  + _tr("МБ") + " · 0%")
                     with open(part, "ab" if have else "wb") as f:
@@ -4336,9 +4351,13 @@ class ModernTTSApp(*_APP_BASE):
                             if now - drawn > 0.25:
                                 drawn = now
                                 pct = (done / grand) if grand else 0
+                                el = max(0.1, now - t0)
+                                speed = (done - start_done) / el / 1048576   # МБ/с
+                                eta = (grand - done) / max(speed, 0.01)
                                 ui(bar.set, min(pct, 1.0))
                                 ui(set_info, f"{done / 1048576:,.0f} / {grand / 1048576:,.0f} "
-                                             + _tr("МБ") + f" · {pct * 100:.0f}%")
+                                             + _tr("МБ") + f" · {pct * 100:.0f}% · "
+                                             + f"{speed:.1f} " + _tr("МБ/с") + f" · ~{_eta_text(eta)}")
             os.replace(part, final)
             if not need_cuda:
                 self.after(0, self._model_ready, dlg, "Модель скачана")
@@ -4348,6 +4367,12 @@ class ModernTTSApp(*_APP_BASE):
             base0 = os.path.getsize(final)
             grand = base0 + cuda_approx
             drawn = [0.0]
+            t_cuda = time.time()
+            acc0 = base0
+
+            def _eta_txt(sec):
+                sec = int(max(0, sec))
+                return (f"{sec // 60} мин" if sec >= 60 else f"{sec} с")
 
             def cb(i, d, t):
                 now = time.time()
@@ -4355,9 +4380,12 @@ class ModernTTSApp(*_APP_BASE):
                     drawn[0] = now
                     acc = base0 + sum(a for _, _, a in zips[:i]) + d
                     pct = (acc / grand) if grand else 0
+                    speed = (acc - acc0) / max(0.1, now - t_cuda) / 1048576
+                    eta = (grand - acc) / max(speed, 0.01)
                     ui(set_info, _tr("Видеокарта · ") + f"{acc / 1048576:,.0f} / "
                                        f"{grand / 1048576:,.0f} " + _tr("МБ") +
-                         f" · {min(pct, 1.0) * 100:.0f}%")
+                         f" · {min(pct, 1.0) * 100:.0f}% · {speed:.1f} " + _tr("МБ/с") +
+                         f" · ~{_eta_txt(eta)}")
                     ui(bar.set, min(pct, 1.0))
 
             ok_cuda = self._fetch_cuda_pack(cb, self._dl_cancel,
@@ -5101,6 +5129,10 @@ class ModernTTSApp(*_APP_BASE):
         pg1 = _page("Модели для анализа",
                     "Без модели анализа не работают пересказ, перевод и разметка "
                     "эмоций. Можно поставить несколько — рабочую выберете в главном окне.")
+        ctk.CTkLabel(pg1, text="⬇ " + _tr("Скачается с интернета один раз — прогресс, "
+                                          "скорость и остаток появятся внизу окна."),
+                     font=FONT_TINY, text_color=COLOR_TEXT_SEC, anchor="w",
+                     justify="left", wraplength=524).pack(fill="x", padx=30, pady=(0, 8))
         self._setup_llm_vars = {}
         self._setup_rows_llm = {}
 
@@ -5129,6 +5161,10 @@ class ModernTTSApp(*_APP_BASE):
         pg2 = _page("Модели для озвучки",
                     "Движки синтеза речи и их требования к видеопамяти. Можно "
                     "поставить несколько и переключаться в главном окне.")
+        ctk.CTkLabel(pg2, text="⬇ " + _tr("Движки большие (3–13,5 ГБ) и скачиваются "
+                                          "один раз. Прогресс, скорость и остаток времени — внизу окна."),
+                     font=FONT_TINY, text_color=COLOR_TEXT_SEC, anchor="w",
+                     justify="left", wraplength=524).pack(fill="x", padx=30, pady=(0, 6))
         # список моделей не влазит по высоте — прокручиваемая область (09.12.26)
         sbody = ctk.CTkScrollableFrame(pg2, fg_color="transparent", width=560)
         sbody.pack(fill="both", expand=True, padx=(0, 2), pady=(0, 4))
@@ -5349,12 +5385,15 @@ class ModernTTSApp(*_APP_BASE):
                                  command=lambda: _goto(0))
 
         # ── карточка загрузки: появляется при установке ─────────────────
-        dlcard = ctk.CTkFrame(right, fg_color=COLOR_CARD, corner_radius=8,
+        # Живёт внутри подвала, над кнопками: так она гарантированно видна
+        # целиком и не вытесняется прокручиваемой страницей (11.12.26).
+        dlcard = ctk.CTkFrame(foot, fg_color=COLOR_CARD, corner_radius=8,
                               border_width=1, border_color=COLOR_BORDER)
         dltop = ctk.CTkFrame(dlcard, fg_color="transparent")
         dltop.pack(fill="x", padx=14, pady=(9, 0))
-        ctk.CTkLabel(dltop, text=_tr("Загрузка"), font=(FONT_FAMILY, 10, "bold"),
-                     text_color=COLOR_TEXT_MAIN).pack(side="left")
+        dl_title = ctk.CTkLabel(dltop, text=_tr("Скачивание"), font=(FONT_FAMILY, 10, "bold"),
+                                text_color=COLOR_TEXT_MAIN)
+        dl_title.pack(side="left")
         ctk.CTkLabel(dltop, text=_tr("можно свернуть — докачается"),
                      font=(FONT_FAMILY, 9), text_color=COLOR_TEXT_SEC
                      ).pack(side="right")
@@ -5424,24 +5463,45 @@ class ModernTTSApp(*_APP_BASE):
 
         # ── загрузка выбранного: прежняя логика, прогресс в карточке ─────
         def set_info(t, row=None):
-            """Текст прогресса — в строку той модели, которая качается.
-            Отдельная карточка «Загрузка» больше не показывается (17.11.26)."""
+            """Текст прогресса — в карточку «Скачивание» и в строку модели.
+            Карточка видна всегда, пока идёт загрузка: по ней понятно, что
+            приложение качает и сколько осталось."""
             r = row if row is not None else _state.get("row")
+            try:
+                if dlg.winfo_exists():
+                    info.configure(text=str(t))
+            except Exception:
+                pass
             try:
                 if r is not None:
                     r.progress(None, str(t))
-                elif dlg.winfo_exists():
-                    info.configure(text=str(t))
             except Exception:
                 pass
 
         def set_bar(v, row=None):
             r = row if row is not None else _state.get("row")
             try:
+                if dlg.winfo_exists():
+                    bar.set(max(0.0, min(float(v), 1.0)))
+            except Exception:
+                pass
+            try:
                 if r is not None:
                     r.progress(max(0.0, min(float(v), 1.0)))
-                elif dlg.winfo_exists():
-                    bar.set(max(0.0, min(float(v), 1.0)))
+            except Exception:
+                pass
+
+        def _show_dl(title=None):
+            try:
+                if title is not None:
+                    dl_title.configure(text=str(title))
+                dlcard.pack(side="top", fill="x", padx=30, pady=(8, 0), before=frow)
+            except Exception:
+                pass
+
+        def _hide_dl():
+            try:
+                dlcard.pack_forget()
             except Exception:
                 pass
 
@@ -5459,8 +5519,30 @@ class ModernTTSApp(*_APP_BASE):
                 if "text" in kw:
                     self._r.progress(None, kw["text"])
 
+        _ui_thread = self._ui     # замыкание: внутри прокси self — это прокси
+
+        class _CardProxy:
+            """Прогресс сразу в строку модели И в карточку «Скачивание»:
+            Ярослав просил видеть, что и сколько качается, прямо в окне."""
+            __slots__ = ("_r",)
+
+            def __init__(self, row):
+                self._r = row
+
+            def set(self, v):
+                if self._r is not None:
+                    self._r.progress(v)
+                _ui_thread(bar.set, max(0.0, min(float(v), 1.0)))
+
+            def configure(self, **kw):
+                if "text" in kw:
+                    if self._r is not None:
+                        self._r.progress(None, kw["text"])
+                    _ui_thread(info.configure, text=kw["text"])
+
         def _idle_again(msg=None):
             _state["busy"] = False
+            _hide_dl()
             try:
                 if msg:
                     info.configure(text=str(msg))
@@ -5472,6 +5554,7 @@ class ModernTTSApp(*_APP_BASE):
 
         def _done_state():
             _state["busy"] = False
+            _hide_dl()
             try:
                 btn_primary.configure(state="normal", text=_tr("Готово"),
                                       command=lambda: (self._setup_cancel.set(),
@@ -5483,6 +5566,7 @@ class ModernTTSApp(*_APP_BASE):
 
         def work():
             _flog("установка: старт")
+            self._ui(_show_dl, _tr("Скачивание"))
             failed = {"v": False}
             try:
                 # 09.11.26: моделей может быть отмечено несколько (все три или минимум
@@ -5501,6 +5585,7 @@ class ModernTTSApp(*_APP_BASE):
                     _have = (getattr(self, "llm_models", None) or {}).get(pack["name"])
                     if os.path.isfile(gguf_final) or (_have and os.path.isfile(_have)):
                         continue
+                    self._ui(_show_dl, _tr("Скачивается") + f" · {pack['label']}")
                     set_info(_tr(f"1 · {pack['label']} ({pack['size_text']}) "
                                  "+ сборка для видеокарты…"))
                     _row = self._setup_rows_llm.get(pack.get("name"))
@@ -5512,8 +5597,8 @@ class ModernTTSApp(*_APP_BASE):
                     btnfake = ctk.CTkButton(holder, text="")
                     self._dl_cancel = self._setup_cancel
                     self._download_model(holder,
-                                         _RowProxy(_row) if _row is not None else bar,
-                                         _RowProxy(_row) if _row is not None else info,
+                                         _CardProxy(_row),
+                                         _CardProxy(_row),
                                          btnfake)
                     if _row is not None:
                         self._ui(_row.progress_hide)
@@ -5537,6 +5622,7 @@ class ModernTTSApp(*_APP_BASE):
                         and not self._vox_installed() and not self._setup_cancel.is_set():
                     _state["row"] = obj_classic
                     self._ui(obj_classic.progress_show)
+                    self._ui(_show_dl, "Vox · " + _tr("среда и пакеты"))
                     set_info(_tr("2 · Голосовой движок Vox: GPU-среда…"))
                     self._vox_cancelled = False
 
@@ -5593,8 +5679,8 @@ class ModernTTSApp(*_APP_BASE):
                         self._hf_download_progress(
                             _ti["repo"], os.path.join(self.BASE_DIR, _ti["local"]),
                             _tr("Vox Tiny"),
-                            lambda t: obj_tiny.progress(None, t),
-                            lambda v: obj_tiny.progress(v))
+                            lambda t: (obj_tiny.progress(None, t), set_info(t)),
+                            lambda v: (obj_tiny.progress(v), set_bar(v)))
                     except Exception as e:
                         failed["v"] = True
                         _flog(f"Vox Tiny: ошибка — {e}")
@@ -5609,8 +5695,8 @@ class ModernTTSApp(*_APP_BASE):
                         self._hf_download_progress(
                             _ve["repo"], os.path.join(self.BASE_DIR, _ve["local"]),
                             _tr("Vox EN/中文"),
-                            lambda t: obj_voxen.progress(None, t),
-                            lambda v: obj_voxen.progress(v))
+                            lambda t: (obj_voxen.progress(None, t), set_info(t)),
+                            lambda v: (obj_voxen.progress(v), set_bar(v)))
                     except Exception as e:
                         failed["v"] = True
                         _flog(f"Vox EN/中文: ошибка — {e}")
@@ -5761,14 +5847,21 @@ class ModernTTSApp(*_APP_BASE):
                         self.after(0, lambda: info.configure(text=_tr("Отменено")))
                         return
                     onnx = os.path.join(self.BASE_DIR, "models", name + ".onnx")
+                    t0 = time.time()
 
-                    def progress(done, total, nm=name, i=idx):
+                    def progress(done, total, nm=name, i=idx, t_start=t0):
                         base = (i - 1) / total_files
                         part = (done / total / total_files) if total else 0
-                        self._ui(bar.set, min(base + part, 1.0))
+                        pct = min(base + part, 1.0)
+                        speed = done / max(0.3, time.time() - t_start) / 1048576
+                        left = (total - done) / max(speed, 0.01)
+                        eta = (f"{int(left) // 60} мин" if left >= 60
+                               else f"{int(left)} с")
+                        self._ui(bar.set, pct)
                         self._ui(info.configure,
                                  text=f"{nm}: {done / 1048576:,.0f} / {total / 1048576:,.0f} "
-                                      + _tr("МБ"))
+                                      + _tr("МБ") + f" · {pct * 100:.0f}% · "
+                                      + f"{speed:.1f} " + _tr("МБ/с") + f" · ~{eta}")
 
                     ok = self._fetch_file(self.PIPER_BASE + suffix + ".onnx", onnx,
                                           progress, self._voice_cancel)

@@ -138,7 +138,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="FAIR 2.3",
+    name="FAIR 2.3.1",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
