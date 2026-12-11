@@ -634,8 +634,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.2"
-APP_TITLE = "FAIR 2.2"
+APP_VERSION = "2.3"
+APP_TITLE = "FAIR 2.3"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -13048,6 +13048,13 @@ class ModernTTSApp(*_APP_BASE):
         _, _, site_dir = self._vox_paths()
         if not os.path.isdir(site_dir):
             return False
+        # ❗ В site может лежать НЕДОКАЧАННЫЙ transformers (оборванный pip, антивирус).
+        # Он стоит первым в sys.path и перекрывает рабочий встроенный — VoxCPM2 падает
+        # с «No module named 'transformers.models.llama'» (случай 11.12.26). Убираем
+        # битый пакет в сторону, чтобы движок подхватил встроенную версию.
+        if (os.path.isdir(os.path.join(site_dir, "transformers"))
+                and not self._site_transformers_ok(site_dir)):
+            self._quarantine_site_transformers(site_dir, "нет models/llama")
         if site_dir not in sys.path:
             sys.path.insert(0, site_dir)
         for sub in ("torch/lib", "torchvision"):
@@ -13067,6 +13074,105 @@ class ModernTTSApp(*_APP_BASE):
                     except Exception:
                         pass
         return os.path.isdir(os.path.join(site_dir, "voxcpm"))
+
+    # ---- целостность среды движков (2.3) -------------------------------------
+    # Порог свободного места перед установкой: site ≈5 ГБ + колесо torch 2,4 ГБ
+    # + распаковка. Без проверки установка обрывалась на середине и оставляла
+    # недокачанный transformers — ровно та ошибка VoxCPM2, что поймали 11.12.26.
+    VOX_NEED_FREE_GB = 10.0
+
+    @staticmethod
+    def _free_gb(path):
+        """Свободно на диске с путём path, ГБ (None — узнать не удалось)."""
+        try:
+            probe = path
+            while probe and not os.path.isdir(probe):
+                parent = os.path.dirname(probe)
+                if parent == probe:
+                    break
+                probe = parent
+            return shutil.disk_usage(probe or ".").free / 2 ** 30
+        except Exception:
+            return None
+
+    def _site_transformers_ok(self, site_dir):
+        """Целый ли transformers в папке дополнения: обязателен подпакет models/llama."""
+        return os.path.isdir(os.path.join(site_dir, "transformers", "models", "llama"))
+
+    def _quarantine_site_transformers(self, site_dir, why=""):
+        """Убрать битый transformers (и его dist-info) из site.
+        Не удаляем, а переименовываем: откат — одним движением."""
+        stamp = time.strftime("%Y%m%d%H%M%S")
+        moved = []
+        tdir = os.path.join(site_dir, "transformers")
+        if os.path.isdir(tdir):
+            try:
+                os.replace(tdir, tdir + ".broken-" + stamp)
+                moved.append("transformers.broken-" + stamp)
+            except Exception as e:
+                _flog(f"site: не удалось убрать битый transformers: {e}")
+        for di in glob.glob(os.path.join(site_dir, "transformers-*.dist-info")):
+            try:
+                os.replace(di, di + ".broken-" + stamp)
+                moved.append(os.path.basename(di) + ".broken-" + stamp)
+            except Exception:
+                pass
+        if moved:
+            _flog(f"site: битый transformers убран ({why or 'проверка'}): {', '.join(moved)}")
+        return bool(moved)
+
+    def _reinstall_site_transformers(self, py_exe, site_dir, on_line=None):
+        """Поставить transformers в site заново — единый пин с Qwen (4.57.3)."""
+        self._quarantine_site_transformers(site_dir, "переустановка")
+        ok, out = self._run_py(
+            [py_exe, "-m", "pip", "install", "--no-warn-script-location",
+             "--progress-bar", "off", "--upgrade", "--no-deps",
+             "--target", site_dir, "transformers==4.57.3"], on_line)
+        return ok, out[-600:]
+
+    @staticmethod
+    def _clean_partial_site(site_dir):
+        """Убрать следы оборванной установки, сохранив готовый torch (2,4 ГБ).
+        После «Отмены» pip оставлял полуразобранные пакеты, и повторная установка
+        их не перезаписывала — среда навсегда оставалась битой."""
+        keep = ("torch", "torchaudio", "torchvision", "nvidia", "triton")
+        try:
+            for name in os.listdir(site_dir):
+                low = name.lower()
+                if any(low == k or low.startswith(k + "-") for k in keep):
+                    continue
+                p = os.path.join(site_dir, name)
+                if os.path.isdir(p):
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    try:
+                        os.remove(p)
+                    except Exception:
+                        pass
+        except Exception as e:
+            _flog(f"site: чистка неполной установки: {e}")
+
+    @staticmethod
+    def _ensure_py_runtime_dlls(py_dir):
+        """Страховка для переносимого Python: рядом с python.exe кладём CRT-DLL.
+        Сам embed их несёт, но сторонние wheel в site могут их искать."""
+        candidates = []
+        if getattr(sys, "frozen", False):
+            candidates.append(os.path.join(os.path.dirname(sys.executable), "_internal"))
+        candidates += [os.path.dirname(sys.executable),
+                       os.path.join(os.path.dirname(sys.executable), "DLLs")]
+        for dll in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+            dst = os.path.join(py_dir, dll)
+            if os.path.isfile(dst):
+                continue
+            for src_dir in candidates:
+                src = os.path.join(src_dir, dll)
+                if os.path.isfile(src):
+                    try:
+                        shutil.copy2(src, dst)
+                    except Exception:
+                        pass
+                    break
 
     def _run_py(self, args, on_line=None, env=None):
         """Запустить переносимый питон и вернуть (ok, хвост вывода)."""
@@ -13112,6 +13218,29 @@ class ModernTTSApp(*_APP_BASE):
         import zipfile
         root, py_dir, site_dir = self._vox_paths()
         os.makedirs(root, exist_ok=True)
+
+        # Свободное место: без проверки установка обрывалась и оставляла
+        # недокачанный transformers (корень ошибки VoxCPM2 на другом ПК).
+        free = self._free_gb(root)
+        if free is not None and free < self.VOX_NEED_FREE_GB:
+            return False, (f"Мало свободного места: {free:.1f} ГБ. "
+                           f"Для дополнения Vox нужно около {self.VOX_NEED_FREE_GB:.0f} ГБ. "
+                           f"Освободите место и повторите установку.")
+
+        # Маркер оборванной установки: «Отмена» и аварийное закрытие оставляют
+        # полуразобранные пакеты. При следующем запуске среду чистим и ставим заново,
+        # готовый torch (2,4 ГБ) сохраняем.
+        marker = os.path.join(root, "install.incomplete")
+        if os.path.isfile(marker):
+            progress("Чищу незавершённую установку…", 0.08)
+            on_line and on_line("Найдена незавершённая установка — чищу пакеты (torch сохраняю)")
+            self._clean_partial_site(site_dir)
+        try:
+            with open(marker, "w", encoding="utf-8") as f:
+                f.write("vox")
+        except Exception:
+            pass
+
         py_exe = os.path.join(py_dir, "python.exe")
         has_nvidia = bool(shutil.which("nvidia-smi"))
 
@@ -13130,6 +13259,8 @@ class ModernTTSApp(*_APP_BASE):
                         txt = f.read()
                     with open(p, "w", encoding="utf-8") as f:
                         f.write(txt.replace("#import site", "import site"))
+        if os.path.isfile(py_exe):
+            self._ensure_py_runtime_dlls(py_dir)
 
         # pip install --target не удаляет старые файлы: если в папке оказались две сборки
         # torch (или CPU-сборка на машине с видеокартой) — импорт падает прямо в процессе,
@@ -13202,7 +13333,7 @@ class ModernTTSApp(*_APP_BASE):
             if whl_path:
                 args += [whl_path, "torchaudio==2.5.1",
                          "--extra-index-url", "https://download.pytorch.org/whl/cu121"]
-            args += [VOXCPM_PIP_SPEC, "transformers==4.49.0"]   # voxcpm — только с GitHub (VOXCPM_PIP_SPEC); 5.x требует torch>=2.6 и отключает CUDA-сборку 2.5.1
+            args += [VOXCPM_PIP_SPEC, "transformers==4.57.3"]   # единый пин с Qwen: 4.49 и 4.57 в одной папке перетирали друг друга
             ok, out = pip_step(args, 0.50, 0.94, "torch + VoxCPM",
                                env={**os.environ, "SETUPTOOLS_SCM_PRETEND_VERSION": VOXCPM_SCM_VERSION})
             if self._vox_cancelled:
@@ -13218,16 +13349,42 @@ class ModernTTSApp(*_APP_BASE):
                 return False, "voxcpm не появился в папке дополнения"
 
         progress("Проверка…", 0.96)
-        code = ("import sys; sys.path.insert(0, r'%s'); import torch, voxcpm; "
-                "print('VOXOK', voxcpm.__file__, torch.__version__, "
+        # Проверяем не только импорт voxcpm, но и ЦЕЛОСТНОСТЬ transformers:
+        # без models/llama движок падал уже при первом синтезе (окно «Ошибка VoxCPM2»).
+        code = ("import sys; sys.path.insert(0, r'%s'); import torch, transformers, voxcpm; "
+                "import transformers.models.llama as _llama; "
+                "print('VOXOK', voxcpm.__file__, torch.__version__, transformers.__version__, "
                 "torch.cuda.is_available())" % site_dir)
         ok, out = self._run_py([py_exe, "-c", code], on_line)
+        if not (ok and "VOXOK" in out):
+            # transformers недокачан/побит (обрыв pip, антивирус) — чиним точечно,
+            # не перекачивая 2,4 ГБ torch. Один пин с Qwen: 4.57.3.
+            progress("Чиню transformers…", 0.97)
+            on_line and on_line("transformers неполный — переустанавливаю 4.57.3")
+            self._reinstall_site_transformers(py_exe, site_dir, on_line)
+            ok, out = self._run_py([py_exe, "-c", code], on_line)
+        try:
+            if ok and "VOXOK" in out:
+                os.remove(marker)          # установка дошла до конца
+        except Exception:
+            pass
+        _flog(f"vox install: {out[-400:]}")
         return (ok and "VOXOK" in out), out[-600:]
 
     def _vox_installed(self):
-        """Дополнение Vox на месте? (папка дополнения с пакетом voxcpm)"""
-        _, _, site_dir = self._vox_paths()
-        return os.path.isdir(os.path.join(site_dir, "voxcpm"))
+        """Дополнение Vox на месте и ЦЕЛО?
+        Отсутствие transformers в site — норма: движок берёт встроенный из exe.
+        А вот каталог transformers БЕЗ models/llama — это недокачанная установка:
+        убираем его в сторону, чтобы не перекрывал встроенный."""
+        root, _, site_dir = self._vox_paths()
+        if os.path.isfile(os.path.join(root, "install.incomplete")):
+            return False
+        if not os.path.isdir(os.path.join(site_dir, "voxcpm")):
+            return False
+        tdir = os.path.join(site_dir, "transformers")
+        if os.path.isdir(tdir) and not self._site_transformers_ok(site_dir):
+            self._quarantine_site_transformers(site_dir, "проверка установки")
+        return True
 
     def _offer_vox(self):
         """«Поставить Vox?» — открываем окно первичной установки с галочкой Vox."""
@@ -13597,6 +13754,13 @@ class ModernTTSApp(*_APP_BASE):
             print(f"❌ Ошибка загрузки VoxCPM2: {e}")
             if show_errors:
                 err = str(e)
+                if "transformers.models.llama" in err:
+                    # Битый transformers мог не убраться (файл занят) — показываем
+                    # человеческий текст вместо сырого сообщения transformers.
+                    err = _tr("Окружение озвучки повреждено: в папке дополнения неполный "
+                              "transformers.\n\nПерезапустите FAIR — встроенная версия "
+                              "подхватится автоматически. Если ошибка повторится, "
+                              "переустановите дополнение Vox.")
                 self.after(0, lambda: messagebox.showerror("Ошибка VoxCPM2", err))
             return False
 
@@ -14639,15 +14803,57 @@ class ModernTTSApp(*_APP_BASE):
         py_exe = os.path.join(py_dir, "python.exe")
         if not os.path.isfile(py_exe):
             return False, _tr("GPU-среда не установлена — сначала нужен движок Vox.")
+        need = 20.0 if self.qwen_size != "0.6B" else 10.0
+        free = self._free_gb(site_dir)
+        if free is not None and free < need:
+            return False, (f"Мало свободного места: {free:.1f} ГБ. "
+                           f"Для Qwen {self.qwen_size} нужно около {need:.0f} ГБ.")
         # 0) pip --target НЕ перезаписывает готовые каталоги: старый пакет остался бы
-        #    лежать рядом с новым dist-info и отравил бы среду. Вычищаем только свои
-        #    пинованные пакеты — torch и пакеты Vox не трогаем НИКОГДА.
+        #    лежать рядом с новым dist-info и отравил бы среду. Свои пинованные
+        #    пакеты уводим в бэкап (а не удаляем): при обрыве вернём на место —
+        #    иначе отмена оставляла среду без transformers (случай 11.12.26).
+        backups = []
         for nm in self.QWEN_PKG_DIRS:
-            for d in (os.path.join(site_dir, nm),):
-                if os.path.isdir(d):
-                    shutil.rmtree(d, ignore_errors=True)
-            for di in glob.glob(os.path.join(site_dir, nm + "-*.dist-info")):
-                shutil.rmtree(di, ignore_errors=True)
+            items = [os.path.join(site_dir, nm)]
+            items += glob.glob(os.path.join(site_dir, nm + "-*.dist-info"))
+            for d in items:
+                if not os.path.exists(d):
+                    continue
+                bak = d + ".qwenbak"
+                try:
+                    if os.path.isdir(bak):
+                        shutil.rmtree(bak, ignore_errors=True)
+                    elif os.path.exists(bak):
+                        os.remove(bak)
+                    os.replace(d, bak)
+                    backups.append((d, bak))
+                except Exception:
+                    pass
+
+        def restore():
+            for d, bak in backups:
+                try:
+                    if not os.path.exists(bak):
+                        continue
+                    if os.path.exists(d):
+                        if os.path.isdir(d):
+                            shutil.rmtree(d, ignore_errors=True)
+                        else:
+                            os.remove(d)
+                    os.replace(bak, d)
+                except Exception:
+                    pass
+
+        def drop_backups():
+            for _d, bak in backups:
+                try:
+                    if os.path.isdir(bak):
+                        shutil.rmtree(bak, ignore_errors=True)
+                    elif os.path.exists(bak):
+                        os.remove(bak)
+                except Exception:
+                    pass
+
         # 1) пинованные пакеты: --no-deps, чтобы pip не притащил свежий torch
         ok, out = self._run_py(
             [py_exe, "-m", "pip", "install", "--no-warn-script-location",
@@ -14655,19 +14861,26 @@ class ModernTTSApp(*_APP_BASE):
              "--target", site_dir] + self.QWEN_PKG_PINS,
             on_line)
         if not ok:
+            restore()
             return False, "pip install qwen-tts:\n" + out
         # 2) вспомогательные библиотеки qwen-tts (torch не тянут): добираем недостающие
-        self._run_py(
+        ok2, out2 = self._run_py(
             [py_exe, "-m", "pip", "install", "--no-warn-script-location",
              "--progress-bar", "raw", "--target", site_dir] + self.QWEN_PKG_EXTRA,
             on_line)
-        if not ok:
-            return False, "pip install qwen-tts:\n" + out
-        code = ("import sys; sys.path.insert(0, r'%s'); import qwen_tts; "
-                "print('QWENOK', qwen_tts.__file__)" % site_dir)
+        if not ok2:
+            restore()
+            return False, "pip install qwen-tts (доп. пакеты):\n" + out2
+        # проверяем и целостность transformers: без models/llama Qwen тоже упадёт
+        code = ("import sys; sys.path.insert(0, r'%s'); import qwen_tts, transformers; "
+                "import transformers.models.llama as _llama; "
+                "print('QWENOK', qwen_tts.__file__, transformers.__version__)" % site_dir)
         ok, out = self._run_py([py_exe, "-c", code], on_line)
         if ok and "QWENOK" in out:
+            drop_backups()
             self._vox_syspath()   # чтобы импорт был виден и окну приложения
+        else:
+            restore()
         return (ok and "QWENOK" in out), out[-600:]
 
     def _qwen_check_import(self):
