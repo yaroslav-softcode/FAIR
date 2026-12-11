@@ -1,24 +1,24 @@
-; Установщик FAIR 2.3 — обновляет установленную 2.1/2.2/2.3.1 на месте (тот же AppId),
+; Установщик FAIR 2.2 — обновляет установленную 2.1/2.2 на месте (тот же AppId),
 ; свой ярлык и своя папка данных.
 ; Собирается командой:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" build_installer\fair21.iss
 ; Перед этим: pyinstaller build_installer\fair21.spec --noconfirm --distpath dist_installer
 
-#define AppName "Free AI Reader 2.3"
-#define AppShortName "FAIR 2.3"
-#define AppVersion "2.3"
+#define AppName "Free AI Reader 2.2"
+#define AppShortName "FAIR 2.2"
+#define AppVersion "2.2"
 #define AppPublisher "Yaroslav Khmelev"
-#define AppExe "FAIR 2.3.exe"
+#define AppExe "FAIR 2.2.exe"
 
 [Setup]
-; ❗ ТОТ ЖЕ AppId, что у 2.1/2.2/2.3.1: установщик идёт как обновление и ставит поверх
+; ❗ ТОТ ЖЕ AppId, что у 2.1/2.2: установщик идёт как обновление и ставит поверх
 AppId={{A6F1C2D3-7B4E-4C81-9E52-3D8B1A7C6F20}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 AppSupportURL=https://github.com/yaroslav-softcode/FAIR
-DefaultDirName={autopf}\Free AI Reader 2.1
+DefaultDirName={autopf}\Free AI Reader
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=..\dist_installer
@@ -107,7 +107,7 @@ begin
   begin
     if DirExists(DataDir()) then
     begin
-      Answer := MsgBox('Удалить настройки и библиотеку версии 2.3?' + #13#10 +
+      Answer := MsgBox('Удалить настройки и библиотеку версии 2.2?' + #13#10 +
                        DataDir() + #13#10#13#10 +
                        'Модели и голоса лежат в общей папке FAIR — они останутся.', mbConfirmation,
                        MB_YESNO or MB_DEFBUTTON2);

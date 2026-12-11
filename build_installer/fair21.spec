@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Сборка FAIR 2.3 (onedir, без консоли, без torch/Vox). Ставится рядом с 1.11.
+"""Сборка FAIR 2.2 (onedir, без консоли, без torch/Vox). Ставится рядом с 1.11.
 
 Запуск: .venv\\Scripts\\pyinstaller.exe build_installer\\fair21.spec --noconfirm
 """
@@ -138,7 +138,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="FAIR 2.3",
+    name="FAIR 2.2",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

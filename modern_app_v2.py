@@ -634,8 +634,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.3"
-APP_TITLE = "FAIR 2.3"
+APP_VERSION = "2.2"
+APP_TITLE = "FAIR 2.2"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
