@@ -1,17 +1,17 @@
-; Установщик FAIR 2.3.1 — обновляет установленную 2.1/2.2/2.3 на месте (тот же AppId),
+; Установщик FAIR 2.3 — обновляет установленную 2.1/2.2/2.3.1 на месте (тот же AppId),
 ; свой ярлык и своя папка данных.
 ; Собирается командой:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" build_installer\fair21.iss
 ; Перед этим: pyinstaller build_installer\fair21.spec --noconfirm --distpath dist_installer
 
-#define AppName "Free AI Reader 2.3.1"
-#define AppShortName "FAIR 2.3.1"
-#define AppVersion "2.3.1"
+#define AppName "Free AI Reader 2.3"
+#define AppShortName "FAIR 2.3"
+#define AppVersion "2.3"
 #define AppPublisher "Yaroslav Khmelev"
-#define AppExe "FAIR 2.3.1.exe"
+#define AppExe "FAIR 2.3.exe"
 
 [Setup]
-; ❗ ТОТ ЖЕ AppId, что у 2.1/2.2/2.3: установщик идёт как обновление и ставит поверх
+; ❗ ТОТ ЖЕ AppId, что у 2.1/2.2/2.3.1: установщик идёт как обновление и ставит поверх
 AppId={{A6F1C2D3-7B4E-4C81-9E52-3D8B1A7C6F20}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -48,10 +48,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; чистим exe и ярлыки прошлых 2.x, чтобы не остались две копии и битые ярлыки
 Type: files; Name: "{app}\FAIR 2.1.exe"
 Type: files; Name: "{app}\FAIR 2.2.exe"
-Type: files; Name: "{app}\FAIR 2.3.exe"
+Type: files; Name: "{app}\FAIR 2.3.1.exe"
 Type: files; Name: "{autodesktop}\FAIR 2.1.lnk"
 Type: files; Name: "{autodesktop}\FAIR 2.2.lnk"
-Type: files; Name: "{autodesktop}\FAIR 2.3.lnk"
+Type: files; Name: "{autodesktop}\FAIR 2.3.1.lnk"
 Type: files; Name: "{group}\Free AI Reader 2.1.lnk"
 
 [Files]
@@ -107,7 +107,7 @@ begin
   begin
     if DirExists(DataDir()) then
     begin
-      Answer := MsgBox('Удалить настройки и библиотеку версии 2.3.1?' + #13#10 +
+      Answer := MsgBox('Удалить настройки и библиотеку версии 2.3?' + #13#10 +
                        DataDir() + #13#10#13#10 +
                        'Модели и голоса лежат в общей папке FAIR — они останутся.', mbConfirmation,
                        MB_YESNO or MB_DEFBUTTON2);

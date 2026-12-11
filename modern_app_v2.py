@@ -634,8 +634,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.3.1"
-APP_TITLE = "FAIR 2.3.1"
+APP_VERSION = "2.3"
+APP_TITLE = "FAIR 2.3"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -3442,8 +3442,8 @@ _PAIRS += [
     ("МБ/с", "MB/s"),
     ("Скачается с интернета один раз — прогресс, скорость и остаток появятся внизу окна.",
      "Downloaded from the internet once — progress, speed and time left appear at the bottom of the window."),
-    ("Движки большие (3–13,5 ГБ) и скачиваются один раз. Прогресс, скорость и остаток времени — внизу окна.",
-     "The engines are large (3–13.5 GB) and downloaded once. Progress, speed and time left appear at the bottom of the window."),
+    ("Движки большие (3–13,5 ГБ) и скачиваются один раз. У Vox отдельно качается torch ≈2,4 ГБ — внизу видно, что именно и сколько осталось.",
+     "The engines are large (3–13.5 GB) and downloaded once. Vox also downloads torch (~2.4 GB) separately — the window shows what is being fetched and how much is left."),
 ]
 
 TR_RU_EN = dict(_PAIRS)
@@ -5162,7 +5162,8 @@ class ModernTTSApp(*_APP_BASE):
                     "Движки синтеза речи и их требования к видеопамяти. Можно "
                     "поставить несколько и переключаться в главном окне.")
         ctk.CTkLabel(pg2, text="⬇ " + _tr("Движки большие (3–13,5 ГБ) и скачиваются "
-                                          "один раз. Прогресс, скорость и остаток времени — внизу окна."),
+                                          "один раз. У Vox отдельно качается torch ≈2,4 ГБ — "
+                                          "внизу видно, что именно и сколько осталось."),
                      font=FONT_TINY, text_color=COLOR_TEXT_SEC, anchor="w",
                      justify="left", wraplength=524).pack(fill="x", padx=30, pady=(0, 6))
         # список моделей не влазит по высоте — прокручиваемая область (09.12.26)
@@ -5627,7 +5628,15 @@ class ModernTTSApp(*_APP_BASE):
                     self._vox_cancelled = False
 
                     def vprog(t, v):
-                        set_info("Vox · " + str(t))
+                        t = str(t)
+                        set_info("Vox · " + t)
+                        low = t.lower()
+                        if "torch для видеокарты" in low:
+                            self._ui(_show_dl, "Vox · скачивается torch (2,4 ГБ)")
+                        elif "torch + voxcpm" in low:
+                            self._ui(_show_dl, "Vox · пакеты движка")
+                        elif low.startswith("python"):
+                            self._ui(_show_dl, "Vox · Python")
                         if v is not None:
                             set_bar(v)
 
@@ -5640,7 +5649,12 @@ class ModernTTSApp(*_APP_BASE):
                                     p.kill()
                             except Exception:
                                 pass
-                        set_info("Vox · " + str(line)[:120])
+                        s = str(line)
+                        # служебная строка pip не должна перетирать прогресс
+                        # (проценты, скорость и остаток уже рисует vprog)
+                        if re.match(r"^Progress \d+ of \d+\s*$", s):
+                            return
+                        set_info("Vox · " + s[:120])
 
                     ok, detail = self._vox_install_work(vprog, vline)
                     if ok:
@@ -13410,13 +13424,20 @@ class ModernTTSApp(*_APP_BASE):
                 whl_path = os.path.join(whl_dir, TORCH_CU_WHL_NAME)
                 need = 2_400_000_000
                 if not (os.path.isfile(whl_path) and os.path.getsize(whl_path) >= need):
-                    self._fetch_file(
-                        TORCH_CU_WHL_URL, whl_path,
-                        lambda done, total: progress(
-                            f"torch для видеокарты — "
-                            f"{int(100 * done / total) if total else 0}% "
-                            f"({done // 1_048_576} из {total // 1_048_576} МБ)",
-                            0.16 + 0.34 * (done / total if total else 0)))
+                    t_torch = time.time()
+
+                    def torch_prog(done, total):
+                        pct = (100.0 * done / total) if total else 0.0
+                        el = max(0.3, time.time() - t_torch)
+                        speed = done / el / 1048576            # МБ/с
+                        left = (total - done) / max(speed, 0.01)
+                        eta = (f"{int(left) // 60} мин" if left >= 60 else f"{int(left)} с")
+                        progress(f"torch для видеокарты: {done // 1_048_576} / "
+                                 f"{total // 1_048_576} МБ · {pct:.0f}% · "
+                                 f"{speed:.1f} МБ/с · ~{eta}",
+                                 0.16 + 0.34 * (done / total if total else 0))
+
+                    self._fetch_file(TORCH_CU_WHL_URL, whl_path, torch_prog)
                 if self._vox_cancelled:
                     return False, "Отменено"
 
