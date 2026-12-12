@@ -1,14 +1,14 @@
-; Установщик FAIR 2.2 — обновляет установленную 2.1/2.2 на месте (тот же AppId),
+; Установщик FAIR 2.3 — обновляет установленную 2.1/2.2/2.3 на месте (тот же AppId),
 ; свой ярлык и своя папка данных.
 ; Собирается командой:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" build_installer\fair21.iss
 ; Перед этим: pyinstaller build_installer\fair21.spec --noconfirm --distpath dist_installer
 
-#define AppName "Free AI Reader 2.2"
-#define AppShortName "FAIR 2.2"
-#define AppVersion "2.2"
+#define AppName "Free AI Reader 2.3"
+#define AppShortName "FAIR 2.3"
+#define AppVersion "2.3"
 #define AppPublisher "Yaroslav Khmelev"
-#define AppExe "FAIR 2.2.exe"
+#define AppExe "FAIR 2.3.exe"
 
 [Setup]
 ; ❗ ТОТ ЖЕ AppId, что у 2.1/2.2: установщик идёт как обновление и ставит поверх

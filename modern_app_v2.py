@@ -1,6 +1,7 @@
 import customtkinter as ctk
 import tkinter as tk
 from tkinter import messagebox, filedialog, Menu
+import tkinter.font as tkfont
 import threading
 import os
 import glob
@@ -634,8 +635,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.2"
-APP_TITLE = "FAIR 2.2"
+APP_VERSION = "2.3"
+APP_TITLE = "FAIR 2.3"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -901,6 +902,218 @@ def _mode_color(color):
     if isinstance(color, (tuple, list)):
         return color[1] if ctk.get_appearance_mode() == "Dark" else color[0]
     return color
+
+
+class _FairMenu:
+    """Контекстное меню в стиле FAIR (правый клик).
+
+    Почему не tk.Menu: на Windows меню рисует система, и любые bg/fg/activebackground
+    молча игнорируются — меню выходило серым, «не нашим» (замечание Ярослава 12.12.26).
+    Поэтому это обычное окно без рамки: бумага, волосяная обводка, терракотовая
+    подсветка строки. Подменю «Тип проекта» — такое же окно справа.
+    """
+
+    _open = []            # все меню, открытые сейчас (корень + подменю)
+    _installed = False
+
+    def __init__(self, master, items, x, y, parent=None):
+        self.master = master
+        self.parent = parent
+        self.sub = None
+        self._items = items
+        self.win = tk.Toplevel(master)
+        self.win.withdraw()
+        self.win.overrideredirect(True)
+        try:
+            self.win.attributes("-topmost", True)
+        except Exception:
+            pass
+        paper = _mode_color(COLOR_PANEL)
+        self._paper = paper
+        self.win.configure(bg=_mode_color(COLOR_BORDER))
+        body = tk.Frame(self.win, bg=paper, bd=0, highlightthickness=0)
+        body.pack(padx=1, pady=1)
+
+        font = tkfont.Font(font=FONT_SMALL)
+        widest = 0
+        for label, action in items:
+            if label == "-":
+                continue
+            widest = max(widest, font.measure(label) + (18 if isinstance(action, list) else 0))
+        cols = max(18, int(round((widest + 34) / max(1, font.measure("0")))))
+
+        self._rows = []
+        for label, action in items:
+            if label == "-":
+                tk.Frame(body, bg=_mode_color(COLOR_HAIR), height=1).pack(
+                    fill="x", padx=10, pady=4)
+                continue
+            is_sub = isinstance(action, list)
+            row = tk.Label(body, text=label + ("   ▸" if is_sub else ""), anchor="w",
+                           width=cols, bg=paper, fg=_mode_color(COLOR_TEXT_MAIN),
+                           font=FONT_SMALL, padx=12, pady=6, justify="left",
+                           cursor="hand2")
+            row.pack(fill="x")
+            row.bind("<Enter>", lambda _e, r=row, s=is_sub, a=action: self._enter(r, s, a))
+            if not is_sub:
+                row.bind("<Button-1>", lambda _e, a=action: self._pick(a))
+            self._rows.append(row)
+
+        self.win.update_idletasks()
+        w = max(150, self.win.winfo_reqwidth())
+        h = max(30, self.win.winfo_reqheight())
+        sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
+        px, py = int(x), int(y)
+        if px + w + 4 > sw:
+            px = max(4, sw - w - 4)
+        if py + h + 4 > sh:
+            py = max(4, sh - h - 4)
+        self.win.geometry(f"{w}x{h}+{px}+{py}")
+        self.win.deiconify()
+        _FairMenu._open.append(self)
+        if parent is None:
+            _FairMenu._install(master)
+
+    # ---- служебное ------------------------------------------------------
+    @classmethod
+    def _install(cls, master):
+        """Один глобальный обработчик: левый клик вне меню и Esc его закрывают."""
+        if cls._installed:
+            return
+        cls._installed = True
+        try:
+            master.bind_all("<Button-1>", cls._global_click, add="+")
+            master.bind_all("<Escape>", lambda _e: cls.close_all(), add="+")
+        except Exception:
+            pass
+
+    @staticmethod
+    def _global_click(event):
+        if not _FairMenu._open:
+            return
+        try:
+            if not _FairMenu._open[0]._inside(event.x_root, event.y_root):
+                _FairMenu.close_all()
+        except Exception:
+            pass
+
+    @classmethod
+    def close_all(cls):
+        for m in list(cls._open):
+            if m.parent is None:
+                m.destroy()
+        cls._open.clear()
+
+    def _inside(self, xr, yr):
+        m = self
+        while m is not None:
+            try:
+                rx, ry = m.win.winfo_rootx(), m.win.winfo_rooty()
+                if rx <= xr <= rx + m.win.winfo_width() and ry <= yr <= ry + m.win.winfo_height():
+                    return True
+            except Exception:
+                pass
+            m = m.sub
+        return False
+
+    def _enter(self, row, is_sub, action):
+        sel = _mode_color(COLOR_SELECT)
+        for r in self._rows:
+            r.configure(bg=sel if r is row else self._paper)
+        if is_sub:
+            if self.sub is None or getattr(self.sub, "_items", None) is not action:
+                self._open_sub(row, action)
+        elif self.sub is not None:
+            self.sub.destroy()
+            self.sub = None
+
+    def _open_sub(self, row, items):
+        if self.sub is not None:
+            self.sub.destroy()
+            self.sub = None
+        self.sub = _FairMenu(self.master, items,
+                             row.winfo_rootx() + row.winfo_width() + 2,
+                             row.winfo_rooty() - 5, parent=self)
+
+    def _pick(self, action):
+        _FairMenu.close_all()
+        if callable(action):
+            try:
+                self.master.after(10, action)
+            except Exception:
+                pass
+
+    def destroy(self):
+        if self in _FairMenu._open:
+            _FairMenu._open.remove(self)
+        if self.sub is not None:
+            try:
+                self.sub.destroy()
+            except Exception:
+                pass
+            self.sub = None
+        try:
+            self.win.destroy()
+        except Exception:
+            pass
+
+
+class _ConfirmDialog(ctk.CTkToplevel):
+    """Подтверждение опасного действия в стиле FAIR (вместо серого системного окна)."""
+
+    def __init__(self, parent, title, message, details="", ok_text=None):
+        super().__init__(parent)
+        self.result = False
+        self.title(title)
+        self.resizable(False, False)
+        self.transient(parent)
+        self.configure(fg_color=COLOR_BG)
+        _apply_dialog_icon(self)
+        body = ctk.CTkFrame(self, fg_color=COLOR_PANEL, corner_radius=R_PANEL)
+        body.pack(fill="both", expand=True, padx=12, pady=12)
+        ctk.CTkLabel(body, text=title, font=FONT_SUBHEADER, text_color=COLOR_HEAD,
+                     anchor="w", justify="left", wraplength=360).pack(
+            fill="x", padx=16, pady=(14, 4))
+        ctk.CTkLabel(body, text=message, font=FONT_SMALL, text_color=COLOR_TEXT_MAIN,
+                     anchor="w", justify="left", wraplength=360).pack(
+            fill="x", padx=16, pady=(2, 0))
+        if details:
+            ctk.CTkLabel(body, text=details, font=FONT_TINY, text_color=COLOR_TEXT_SEC,
+                         anchor="w", justify="left", wraplength=360).pack(
+                fill="x", padx=16, pady=(4, 0))
+        row = ctk.CTkFrame(body, fg_color="transparent")
+        row.pack(fill="x", padx=16, pady=(16, 14))
+        ctk.CTkButton(row, text=_tr("Отмена"), height=34, corner_radius=R_PANEL,
+                      font=FONT_SMALL, fg_color="transparent", hover_color=COLOR_SELECT,
+                      border_width=1, border_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN,
+                      command=self._cancel).pack(side="left", expand=True, fill="x", padx=(0, 6))
+        ctk.CTkButton(row, text=ok_text or _tr("Удалить"), height=34, corner_radius=R_PANEL,
+                      font=FONT_SMALL, fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER,
+                      text_color=COLOR_ON_ACCENT,
+                      command=self._ok).pack(side="left", expand=True, fill="x", padx=(6, 0))
+        self.bind("<Escape>", lambda _e: self._cancel())
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.update_idletasks()
+        self.geometry(f"{max(400, self.winfo_reqwidth() + 10)}x{self.winfo_reqheight() + 10}")
+        _center_on_parent(self)
+        self.after(50, self.focus_force)
+
+    def _ok(self):
+        self.result = True
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        self.destroy()
+
+    def _cancel(self):
+        self.result = False
+        try:
+            self.grab_release()
+        except Exception:
+            pass
+        self.destroy()
 
 
 def _apply_dialog_icon(win):
@@ -2281,15 +2494,10 @@ class VoiceRecorderDialog(ctk.CTkToplevel):
             pass
 
     def _text_menu(self, event):
-        menu = Menu(self, tearoff=0)
-        _style_tk_menu(menu)
-        menu.add_command(label=_tr("Вставить"), command=self._paste)
-        menu.add_command(label=_tr("Выделить всё"),
-                         command=lambda: self.entry_text._textbox.tag_add("sel", "1.0", "end-1c"))
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            menu.grab_release()
+        _FairMenu(self, [(_tr("Вставить"), self._paste),
+                         (_tr("Выделить всё"),
+                          lambda: self.entry_text._textbox.tag_add("sel", "1.0", "end-1c"))],
+                  event.x_root, event.y_root)
         return "break"
 
     # ---------- сохранение ----------
@@ -4880,8 +5088,9 @@ class ModernTTSApp(*_APP_BASE):
             _logo = self._rail_img("logo")
         except Exception:
             _logo = None
-        ctk.CTkLabel(brand, text="", image=_logo, width=27, height=27,
-                     corner_radius=8, fg_color=COLOR_BRAND).pack(side="left")
+        # знак — без плашки: сам логотип уже оранжевый, тёмный квадрат вокруг
+        # выглядел чужеродно (просьба Ярослава 12.12.26)
+        ctk.CTkLabel(brand, text="", image=_logo, width=27, height=27).pack(side="left")
         ctk.CTkLabel(brand, text="FAIR", font=(FONT_FAMILY, 13, "bold"),
                      text_color=COLOR_TEXT_MAIN).pack(side="left", padx=(9, 9))
         ctk.CTkFrame(brand, fg_color=COLOR_BORDER, width=1, height=15).pack(side="left")
@@ -4921,24 +5130,33 @@ class ModernTTSApp(*_APP_BASE):
 
         def _mk_step(idx, title, sub):
             fr = ctk.CTkFrame(steps_box, fg_color="transparent")
-            fr.pack(fill="x", pady=(0, 10))
-            cv = tk.Canvas(fr, width=26, height=26, highlightthickness=0, bd=0,
-                           bg=_mode_color(COLOR_CARD))
-            cv.pack(side="left")
+            fr.pack(fill="x", pady=(0, 8))
+            # вариант B (Ярослав, 12.12.26): без кружков — крупная цифра 01/02/03,
+            # у активного шага терракотовая полоса слева
+            # ❗ без fill="y": у CTkFrame дефолтная высота 200 px — полоса
+            # растягивала каждый шаг на 200 px (поймано 12.12.26)
+            bar = ctk.CTkFrame(fr, width=2, height=30, fg_color="transparent",
+                               corner_radius=2)
+            bar.pack(side="left", padx=(0, 9))
+            num = ctk.CTkLabel(fr, text=f"{idx + 1:02d}", width=28,
+                               font=("Georgia", 15), text_color=COLOR_TEXT_SEC,
+                               anchor="w")
+            num.pack(side="left")
             tx = ctk.CTkFrame(fr, fg_color="transparent")
-            tx.pack(side="left", fill="x", expand=True, padx=(10, 0))
+            tx.pack(side="left", fill="x", expand=True, padx=(8, 0))
             b = ctk.CTkLabel(tx, text=_tr(title), font=(FONT_FAMILY, 12, "bold"),
-                             text_color=COLOR_TEXT_SEC, anchor="w", justify="left")
+                             text_color=COLOR_TEXT_SEC, anchor="w", justify="left",
+                             height=20)
             b.pack(fill="x")
             s = ctk.CTkLabel(tx, text=_tr(sub), font=FONT_TINY, text_color=COLOR_TEXT_SEC,
-                             anchor="w", justify="left", wraplength=176)
+                             anchor="w", justify="left", wraplength=176, height=16)
             s.pack(fill="x")
-            for w in (fr, cv, tx, b, s):
+            for w in (fr, num, bar, tx, b, s):
                 try:
                     w.bind("<Button-1>", lambda e, i=idx: _goto(i))
                 except Exception:
                     pass
-            step_items.append((cv, b))
+            step_items.append((num, b, bar))
 
         _mk_step(0, "Модели для анализа", "Локальная ИИ-модель")
         _mk_step(1, "Модели для озвучки", "Движки голоса")
@@ -5420,28 +5638,22 @@ class ModernTTSApp(*_APP_BASE):
                         pg.pack_forget()
                 except Exception:
                     pass
-            for j, (cv, t_lbl) in enumerate(step_items):
+            for j, (num, t_lbl, bar) in enumerate(step_items):
                 try:
-                    cv.delete("all")
                     if j == i:
-                        cv.create_oval(1, 1, 25, 25, fill=_mode_color(COLOR_ACCENT),
-                                       outline="")
-                        cv.create_text(13, 13, text=str(j + 1),
-                                       fill=_mode_color(COLOR_ON_ACCENT),
-                                       font=(FONT_FAMILY, 9, "bold"))
+                        num.configure(text=f"{j + 1:02d}", font=("Georgia", 15),
+                                      text_color=COLOR_ACCENT)
+                        bar.configure(fg_color=COLOR_ACCENT)
                         t_lbl.configure(text_color=COLOR_ACCENT)
                     elif j < i:
-                        cv.create_oval(1, 1, 25, 25, fill=_mode_color(COLOR_GREEN_SOFT),
-                                       outline="")
-                        cv.create_text(13, 13, text="✓",
-                                       fill=_mode_color(COLOR_GREEN),
-                                       font=(FONT_FAMILY, 11, "bold"))
+                        num.configure(text="✓", font=("Georgia", 13),
+                                      text_color=COLOR_GREEN)
+                        bar.configure(fg_color="transparent")
                         t_lbl.configure(text_color=COLOR_TEXT_MAIN)
                     else:
-                        cv.create_oval(2, 2, 24, 24, outline=_mode_color(COLOR_BORDER))
-                        cv.create_text(13, 13, text=str(j + 1),
-                                       fill=_mode_color(COLOR_TEXT_SEC),
-                                       font=(FONT_FAMILY, 9, "bold"))
+                        num.configure(text=f"{j + 1:02d}", font=("Georgia", 15),
+                                      text_color=COLOR_TEXT_SEC)
+                        bar.configure(fg_color="transparent")
                         t_lbl.configure(text_color=COLOR_TEXT_SEC)
                 except Exception:
                     pass
@@ -6574,20 +6786,14 @@ class ModernTTSApp(*_APP_BASE):
                     widget.mark_set("insert", widget.index(f"@{event.x},{event.y}"))
                 except Exception:  # от него работает пункт «Поставить ударение…»
                     pass
-            menu = Menu(self, tearoff=0)
-            _style_tk_menu(menu)
+            items = []
             if on_stress is not None and is_text:
-                menu.add_command(label=_tr("Поставить ударение…"), command=on_stress)
-                menu.add_separator()
-            menu.add_command(label=_tr("Вставить"), command=paste)
-            menu.add_command(label=_tr("Копировать"), command=copy)
-            menu.add_command(label=_tr("Вырезать"), command=cut)
-            menu.add_separator()
-            menu.add_command(label=_tr("Выделить всё"), command=select_all)
-            try:
-                menu.tk_popup(event.x_root, event.y_root)
-            finally:
-                menu.grab_release()
+                items.append((_tr("Поставить ударение…"), on_stress))
+                items.append(("-", None))
+            items += [(_tr("Вставить"), paste), (_tr("Копировать"), copy),
+                      (_tr("Вырезать"), cut), ("-", None),
+                      (_tr("Выделить всё"), select_all)]
+            _FairMenu(self, items, event.x_root, event.y_root)
             return "break"
 
         widget.bind("<Button-3>", popup, add="+")
@@ -8058,6 +8264,14 @@ class ModernTTSApp(*_APP_BASE):
                     mb += os.path.getsize(p) / 1e6
             word = self._plural(total, _tr("текст"), _tr("текста"), _tr("текстов"))
             self.lib_foot_lbl.configure(text=f"{total} {word} · {mb:.0f} МБ")
+            # «Очистить всё» есть только когда есть что чистить
+            try:
+                if total:
+                    self.lib_clear_btn.pack(side="right")
+                else:
+                    self.lib_clear_btn.pack_forget()
+            except Exception:
+                pass
         except Exception:
             pass
 
@@ -8065,35 +8279,35 @@ class ModernTTSApp(*_APP_BASE):
         e = self._lib_entry(entry_id)
         if not e:
             return
-        m = tk.Menu(self, tearoff=0)
-        m.add_command(label=_tr("Открыть"), command=lambda: self._lib_open(entry_id))
+        # своё меню в цветах приложения (системное tk.Menu на Windows всегда серое)
+        _FairMenu.close_all()
+        items = [(_tr("Открыть"), lambda: self._lib_open(entry_id))]
         if e.get("audio") and os.path.isfile(e["audio"]):
-            m.add_command(label=_tr("Слушать озвучку"),
-                          command=lambda: self._lib_open(entry_id, play=True))
-        m.add_command(label=_tr("Озвучить заново"),
-                      command=lambda: self._lib_open(entry_id, play=True))
-        m.add_separator()
+            items.append((_tr("Слушать озвучку"),
+                          lambda: self._lib_open(entry_id, play=True)))
+        items.append((_tr("Озвучить заново"),
+                      lambda: self._lib_open(entry_id, play=True)))
+        items.append(("-", None))
         # тип проекта — можно поправить вручную (статья / книга / видео / история)
-        tm = tk.Menu(m, tearoff=0)
+        kind_items = []
         for k, lbl in (("article", _tr("Статья")), ("book", _tr("Книга")),
                        ("video", _tr("Видео")), ("story", _tr("История")),
                        ("note", _tr("Заметка"))):
-            tm.add_command(label=("● " if (e.get("kind") or "article") == k else "   ") + lbl,
-                           command=lambda k=k: self._lib_set_kind(entry_id, k))
-        m.add_cascade(label=_tr("Тип проекта"), menu=tm)
+            kind_items.append((("● " if (e.get("kind") or "article") == k else "   ") + lbl,
+                               (lambda k=k: self._lib_set_kind(entry_id, k))))
+        items.append((_tr("Тип проекта"), kind_items))
         # «Версии озвучки» больше не показываем: проект хранит только последнюю
         # озвучку (просьба Ярослава 18.11.26).
         if e.get("audio"):
-            m.add_command(label=_tr("Показать файл озвучки"),
-                          command=lambda p=e["audio"]: self._reveal_file(p))
-        m.add_separator()
-        m.add_command(label=_tr("Удалить из библиотеки"),
-                      command=lambda: self._lib_delete(entry_id))
+            items.append((_tr("Показать файл озвучки"),
+                          lambda p=e["audio"]: self._reveal_file(p)))
+        items.append(("-", None))
+        items.append((_tr("Удалить из библиотеки"),
+                      lambda: self._lib_delete(entry_id)))
         try:
-            _style_tk_menu(m)
-            m.tk_popup(event.x_root, event.y_root)
-        except Exception:
-            pass
+            _FairMenu(self, items, event.x_root, event.y_root)
+        except Exception as ex:
+            print(f"⚠️ меню библиотеки: {ex}")
 
     def _lib_delete(self, entry_id):
         e = self._lib_entry(entry_id)
@@ -8116,6 +8330,70 @@ class ModernTTSApp(*_APP_BASE):
             self._lib_current = None
         self._lib_save()
         self._lib_render()
+
+    def _lib_clear_all(self):
+        """Удалить ВСЕ тексты библиотеки и их аудиофайлы — с подтверждением."""
+        entries = list(getattr(self, "_lib_entries", []) or [])
+        if not entries:
+            return
+        files, mb = 0, 0.0
+        for e in entries:
+            paths = [e.get("audio")] + [t.get("file") for t in (e.get("takes") or [])]
+            for p in paths:
+                if p and os.path.isfile(p):
+                    files += 1
+                    try:
+                        mb += os.path.getsize(p) / 1e6
+                    except Exception:
+                        pass
+        word = self._plural(len(entries), _tr("текст"), _tr("текста"), _tr("текстов"))
+        fw = self._plural(files, _tr("файл"), _tr("файла"), _tr("файлов"))
+        dlg = _ConfirmDialog(
+            self, _tr("Очистить библиотеку?"),
+            f"{_tr('Будут удалены')} {len(entries)} {word} {_tr('и их аудиофайлы')} — "
+            f"{files} {fw} ({mb:.0f} МБ).",
+            _tr("Модели ИИ, голоса и настройки останутся на месте."),
+            _tr("Удалить всё"))
+        self.wait_window(dlg)
+        if dlg.result:
+            self._lib_clear_do(entries)
+
+    def _lib_clear_do(self, entries):
+        """Сама чистка: плеер стоп, файлы с диска, пустой index.json, свежий список."""
+        try:
+            self.stop_playback()
+        except Exception:
+            pass
+        removed, failed = 0, 0
+        for e in entries:
+            paths = [e.get("audio")] + [t.get("file") for t in (e.get("takes") or [])]
+            for p in paths:
+                if p and os.path.isfile(p):
+                    try:
+                        os.remove(p)
+                        removed += 1
+                    except Exception:
+                        failed += 1
+        total = len(entries)
+        self._lib_entries = []
+        self._lib_current = None
+        self._lib_save()
+        try:
+            self._load_player_audio("", None)
+        except Exception:
+            pass
+        try:
+            self.crumb_cur.configure(text=_tr("Новый текст"))
+        except Exception:
+            pass
+        self._lib_render()
+        word = self._plural(total, _tr("текст"), _tr("текста"), _tr("текстов"))
+        fw = self._plural(removed, _tr("файл"), _tr("файла"), _tr("файлов"))
+        if failed:
+            self.update_status(f"⚠ {_tr('Библиотека очищена')}: {removed} {fw}, "
+                               f"{failed} {_tr('удалить не удалось')}")
+        else:
+            self.update_status(f"✅ {_tr('Библиотека очищена')}: {total} {word}, {removed} {fw}")
 
     def _lib_open(self, entry_id, play=False):
         e = self._lib_entry(entry_id)
@@ -8274,6 +8552,17 @@ class ModernTTSApp(*_APP_BASE):
                                          text_color=COLOR_TEXT_SEC)
         self.lib_foot_lbl.pack(side="left")
 
+        # «Очистить всё» — справа от счётчика (просьба Ярослава 12.12.26)
+        self.lib_clear_btn = ctk.CTkButton(foot, text=_tr("Очистить всё"), height=22,
+                                           width=0, corner_radius=R_PILL,
+                                           font=(FONT_FAMILY, 9), fg_color="transparent",
+                                           hover_color=COLOR_ACCENT_SOFT, border_width=1,
+                                           border_color=COLOR_BORDER,
+                                           text_color=COLOR_ACCENT,
+                                           command=self._lib_clear_all)
+        self.lib_clear_btn.pack(side="right")
+        self.lib_clear_btn.pack_forget()
+
         self._lib_entries = self._lib_load()
         self._lib_render()
 
@@ -8376,17 +8665,13 @@ class ModernTTSApp(*_APP_BASE):
             values = []
         if not values:
             return
-        m = tk.Menu(self, tearoff=0)
         cur = self.tts_combo.get()
-        for v in values:
-            # показываем красивое имя, а выбираем файл
-            m.add_command(label=("● " if v == cur else "   ") + _voice_pretty(v),
-                          command=lambda val=v: self._docbar_pick_voice(val))
+        items = [(("● " if v == cur else "   ") + _voice_pretty(v),
+                  (lambda val=v: self._docbar_pick_voice(val))) for v in values]
         try:
             x = self.doc_voice_chip.winfo_rootx()
             y = self.doc_voice_chip.winfo_rooty() + self.doc_voice_chip.winfo_height()
-            _style_tk_menu(m)
-            m.tk_popup(x, y)
+            _FairMenu(self, items, x, y)
         except Exception:
             pass
 
@@ -8515,11 +8800,10 @@ class ModernTTSApp(*_APP_BASE):
         if not getattr(self, "donate_done", False):
             self.donate_btn = ctk.CTkButton(topbar, text=_tr("Благодарить"), width=104, height=26,
                                             corner_radius=R_PILL, font=FONT_SMALL,
-                                            fg_color="transparent", hover_color=COLOR_SELECT,
-                                            border_width=1, border_color=COLOR_BORDER,
-                                            text_color=COLOR_ACCENT,
+                                            fg_color=COLOR_ACCENT, hover_color=COLOR_ACCENT_HOVER,
+                                            text_color=COLOR_ON_ACCENT,
                                             command=self._open_donate_dialog)
-            self.donate_btn.grid(row=0, column=4, sticky="e", padx=(10, 0))
+            self.donate_btn.grid(row=0, column=2, sticky="e", padx=(0, 6))
 
         self.status_frame = ctk.CTkFrame(topbar, fg_color="transparent")
         self.status_frame.grid(row=0, column=1, sticky="e", padx=(18, 10))
@@ -8548,7 +8832,7 @@ class ModernTTSApp(*_APP_BASE):
                                              dropdown_hover_color=COLOR_SELECT,
                                              command=self._set_lang)
         self.lang_toggle.set("EN" if UI_LANG == "en" else "RU")   # как в прошлый раз
-        self.lang_toggle.grid(row=0, column=2, sticky="e", padx=(0, 6))
+        self.lang_toggle.grid(row=0, column=4, sticky="e", padx=(10, 0))
 
         # тема — рядом с языком. СЕЙЧАС СКРЫТА (Ярослав, 13.11.26): показывается,
         # только если THEMES_ENABLED = True; иначе шапка остаётся как была.
@@ -9938,45 +10222,33 @@ class ModernTTSApp(*_APP_BASE):
             return
         self._book_on_click(event)
         it = self.book_items[idx]
-        m = Menu(self, tearoff=0)
-        sub = Menu(m, tearoff=0)
-        _style_book_menu(m)
-        _style_book_menu(sub)
         names = self._book_names()
         for extra in self.book_cast:
             if extra not in names:
                 names.append(extra)
         if not names:
             names = [self.BOOK_AUTHOR]
-        for n in names:
-            sub.add_command(label=("✔ " if n == it.get("speaker") else "    ") + n,
-                            command=lambda n=n, i=idx: self._book_assign_character(i, n))
-        m.add_cascade(label=_tr("Персонаж"), menu=sub)
+        cast_items = [(("✔ " if n == it.get("speaker") else "    ") + n,
+                       (lambda n=n, i=idx: self._book_assign_character(i, n)))
+                      for n in names]
         _spk_now = it.get("speaker") or self.BOOK_AUTHOR
-        m.add_command(label=_tr("Поставить ударение…"),
-                      command=self._book_stress_in_text)
-        m.add_command(label=_tr("Ударение для персонажа…"),
-                      command=lambda s=_spk_now: self._book_stress_from_cursor(s))
-        m.add_command(label=_tr("Изменить текст…"),
-                      command=lambda i=idx: self._book_edit_fragment(i))
-        m.add_command(label=_tr("Изменить громкость…"),
-                      command=lambda i=idx: self._book_volume_dialog(i))
-        m.add_separator()
-        m.add_command(label=_tr("Озвучить этот фрагмент"),
-                      command=lambda i=idx: self._book_play_from(i))
-        m.add_command(label=_tr("Собрать книгу из озвученного"),
-                      command=lambda: self._book_build_from_cache(play=True))
-        m.add_command(label=_tr("Вставить строку выше"),
-                      command=lambda i=idx: self._book_insert_fragment(i))
-        m.add_command(label=_tr("Удалить фрагмент"),
-                      command=lambda i=idx: self._book_delete_fragment(i))
-        try:
-            m.tk_popup(event.x_root, event.y_root)
-        finally:
-            try:
-                m.grab_release()
-            except Exception:
-                pass
+        items = [
+            (_tr("Персонаж"), cast_items),
+            (_tr("Поставить ударение…"), self._book_stress_in_text),
+            (_tr("Ударение для персонажа…"),
+             (lambda s=_spk_now: self._book_stress_from_cursor(s))),
+            (_tr("Изменить текст…"), (lambda i=idx: self._book_edit_fragment(i))),
+            (_tr("Изменить громкость…"), (lambda i=idx: self._book_volume_dialog(i))),
+            ("-", None),
+            (_tr("Озвучить этот фрагмент"), (lambda i=idx: self._book_play_from(i))),
+            (_tr("Собрать книгу из озвученного"),
+             lambda: self._book_build_from_cache(play=True)),
+            (_tr("Вставить строку выше"),
+             (lambda i=idx: self._book_insert_fragment(i))),
+            (_tr("Удалить фрагмент"),
+             (lambda i=idx: self._book_delete_fragment(i))),
+        ]
+        _FairMenu(self, items, event.x_root, event.y_root)
 
     def _book_assign_character(self, idx, name):
         if not (0 <= idx < len(self.book_items)):
@@ -10796,17 +11068,14 @@ class ModernTTSApp(*_APP_BASE):
         """ПКМ по персонажу в панели: прослушать голос / это не персонаж.
 
         Ударения здесь НЕТ: они ставятся только в списке фрагментов (15.11.26)."""
-        m = tk.Menu(self, tearoff=0)
-        _style_book_menu(m)
-        m.add_command(label=_tr("▶ Прослушать голос"),
-                      command=lambda n=name: self._book_play_voice(n))
-        m.add_separator()
-        m.add_command(label=_tr("Это не персонаж"),
-                      command=lambda n=name: self._book_drop_name(n))
-        try:
-            m.tk_popup(event.x_root, event.y_root)
-        finally:
-            m.grab_release()
+        if event is None:
+            return
+        _FairMenu(self, [(_tr("▶ Прослушать голос"),
+                          lambda n=name: self._book_play_voice(n)),
+                         ("-", None),
+                         (_tr("Это не персонаж"),
+                          lambda n=name: self._book_drop_name(n))],
+                  event.x_root, event.y_root)
 
     def _book_stress_from_cursor(self, name):
         """ПКМ по персонажу → ударение в слово под курсором, как у обычного слова.
@@ -15363,20 +15632,17 @@ class ModernTTSApp(*_APP_BASE):
 
     def _qwen_size_menu(self, event):
         """ПКМ по «Дизайн голоса»: выбор движка Qwen — 4 ГБ или 6–8 ГБ."""
-        menu = Menu(self, tearoff=0)
-        _style_tk_menu(menu)
         cur = self.qwen_size
-        menu.add_command(label=("\u2705 " if cur == "0.6B" else "    ") +
-                         _tr("Движок 0.6B \u2014 клон по образцу, нужно 4 ГБ (≈5 ГБ)"),
-                         command=lambda: self._qwen_switch_size("0.6B"))
-        menu.add_command(label=("\u2705 " if cur == "1.7B" else "    ") +
-                         _tr("Движок 1.7B \u2014 клон + дизайн голоса по промту, "
-                             "нужно 6\u20138 ГБ (≈13,5 ГБ)"),
-                         command=lambda: self._qwen_switch_size("1.7B"))
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            menu.grab_release()
+        items = [
+            (("\u2705 " if cur == "0.6B" else "    ") +
+             _tr("Движок 0.6B \u2014 клон по образцу, нужно 4 ГБ (≈5 ГБ)"),
+             lambda: self._qwen_switch_size("0.6B")),
+            (("\u2705 " if cur == "1.7B" else "    ") +
+             _tr("Движок 1.7B \u2014 клон + дизайн голоса по промту, "
+                 "нужно 6\u20138 ГБ (≈13,5 ГБ)"),
+             lambda: self._qwen_switch_size("1.7B")),
+        ]
+        _FairMenu(self, items, event.x_root, event.y_root)
         return "break"
 
     def _qwen_switch_size(self, size):
