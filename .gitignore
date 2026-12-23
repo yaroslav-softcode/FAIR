@@ -73,3 +73,6 @@ library/
 models_vox_shtorm/
 build2b.log
 iscc21.log
+# OmniVoice: среда (omni/site), воркер и модели ставятся/докачиваются приложением
+models_omni/
+omni/

@@ -5,8 +5,9 @@ VK) or any text — a local AI model condenses it to the length you choose, and 
 app reads the result aloud.
 Everything runs on your machine: analysis via llama.cpp (GGUF), speech via
 **Piper (fast)**, **VOX (high quality) — VOX can also clone your own voice**
-from a 5–15 s microphone sample, or **Qwen3-TTS** (cloning, ready expressive
-voices, voice design from a text description). No cloud, no subscription.
+from a 5–15 s microphone sample, **Qwen3-TTS** (cloning, ready expressive
+voices, voice design from a text description), or **OmniVoice** (light 0.6B
+engine: cloning, voice design, 26 emotions). No cloud, no subscription.
 
 License: GPL-3.0 · UI: English / Russian
 
@@ -43,6 +44,10 @@ License: GPL-3.0 · UI: English / Russian
   description (“young woman, gentle whisper”). Needs ~4 GB VRAM for the 0.6B
   model or 6–8 GB for 1.7B — the app asks which size to install and downloads
   the models itself.
+- **OmniVoice engine** (optional, GPU, from 4.5 GB VRAM): a light 0.6B engine —
+  clone your voice from a sample, design a voice from a description (gender,
+  age, pitch, accent, whisper), 26 emotions (4 native tags, the rest via
+  emotional samples).
 - **Analysis model**: any GGUF; Gemma 4 E4B Q4_K_M (≈5 GB) is offered by default.
   The app shows how much VRAM/RAM each context length will really need.
 - **Integration**: local API + MCP bridge (`fair_status`, `fair_speak`) so AI
@@ -87,8 +92,10 @@ VK) или любой текст — локальная ИИ-модель сож
 прочитает результат вслух.
 Всё работает на твоём компьютере: анализ через llama.cpp (GGUF), озвучка через
 **Piper (быстрая)**, **VOX (качественная) — VOX умеет клонировать твой голос** по
-образцу 5–15 секунд с микрофона, или **Qwen3-TTS** (клонирование, готовые
-выразительные голоса, дизайн голоса по текстовому описанию). Без облака, без подписки.
+образцу 5–15 секунд с микрофона, **Qwen3-TTS** (клонирование, готовые
+выразительные голоса, дизайн голоса по текстовому описанию) или **OmniVoice**
+(лёгкий движок 0.6B: клонирование, дизайн голоса, 26 эмоций). Без облака, без
+подписки.
 
 ![FAIR — русский интерфейс](screenshots/fair_ru.webp)
 
@@ -123,6 +130,10 @@ VK) или любой текст — локальная ИИ-модель сож
   текстовому описанию («молодая девушка, ласковый шёпот»). Нужно ~4 ГБ
   видеопамяти для модели 0.6B или 6–8 ГБ для 1.7B — приложение само спрашивает,
   какой размер ставить, и само скачивает модели.
+- **Движок OmniVoice** (опционально, видеокарта, от 4,5 ГБ видеопамяти): лёгкий
+  движок 0.6B — клон голоса по образцу, дизайн голоса по описанию (пол, возраст,
+  высота голоса, акцент, шёпот), 26 эмоций (4 — родными тегами, остальные —
+  образцами эмоций).
 - **Модель анализа**: любая GGUF; по умолчанию предлагается Gemma 4 E4B Q4_K_M (≈5 ГБ).
   Приложение честно показывает, сколько видеопамяти и ОЗУ займёт выбранный
   контекст.

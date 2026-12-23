@@ -19,3 +19,7 @@ Free AI Reader (FAIR) распространяется под GNU General Public
 8. Модель Gemma 4 E4B (GGUF) не входит в установщик и скачивается отдельно
    по запросу пользователя с Hugging Face; использование регулируется
    Gemma Terms of Use (Google).
+9. OmniVoice (движок озвучки, опционально): пакет `omnivoice` 0.2.1 — Apache-2.0
+   (k2-fsa); `transformers` 5.16.1 — Apache-2.0. Модель `k2-fsa/OmniVoice` —
+   лицензия в репозитории не указана; скачивается с Hugging Face по запросу
+   пользователя.

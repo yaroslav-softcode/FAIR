@@ -276,6 +276,47 @@ VOX_DESIGN_PRESETS = [
      "eccentric artist, bright theatrical voice, expressive varied intonation, playful"),
     ("Готика",
      "gothic mysterious narrator, dark low female voice, slow ominous pacing"),
+    # ---- ещё 20 (просьба Ярослава, 23.12.26): 60 пресетов всего ----
+    ("Учительница",
+     "kind female school teacher, clear warm voice, patient articulate delivery, moderate pace"),
+    ("Доктор",
+     "calm male doctor, reassuring low voice, steady confident delivery"),
+    ("Дипломат",
+     "smooth male diplomat, polite restrained voice, measured elegant pacing"),
+    ("Робот",
+     "synthetic robot voice, metallic flat monotone, precise clipped rhythm"),
+    ("Ведьма",
+     "mysterious witch, husky expressive female voice, mocking singsong delivery"),
+    ("Богатырь",
+     "mighty epic hero, booming deep male voice, slow heroic delivery"),
+    ("Царевна",
+     "graceful fairytale princess, gentle melodic female voice, soft slow speech"),
+    ("Пират",
+     "rough pirate, gravelly loud male voice, swaggering boisterous delivery"),
+    ("Банкир",
+     "cold banker, dry precise male voice, clipped businesslike delivery"),
+    ("Экскурсовод",
+     "friendly tour guide, bright clear voice, lively storytelling pace"),
+    ("Мама",
+     "caring mother, warm gentle female voice, soothing unhurried tone"),
+    ("Озорница",
+     "playful little girl, bright cheeky voice, fast giggly rhythm"),
+    ("Спортсмен",
+     "athletic young man, brisk confident voice, energetic punchy delivery"),
+    ("Хипстер",
+     "laid-back young man, casual slightly nasal voice, relaxed ironic pace"),
+    ("Шпион",
+     "cool spy, restrained low male voice, dry clipped mysterious delivery"),
+    ("Командир",
+     "military commander, sharp commanding male voice, barking clipped delivery"),
+    ("Мудрец",
+     "ancient sage, slow deep elderly male voice, measured profound delivery"),
+    ("Ведущий шоу",
+     "enthusiastic quiz show host, bright projecting male voice, dramatic playful pace"),
+    ("Снегурочка",
+     "soft light female voice, crystal-clear gentle delivery, slow tender tone"),
+    ("Женский диктор",
+     "female announcer, clear even voice, neutral confident delivery, moderate pace"),
     # ---- звери, говорящие по-человечески (просьба Ярослава, 13.11.26) ----
     ("Кот",
      "feline voice speaking human words, purring low velvety timbre, lazy self-important delivery"),
@@ -469,6 +510,58 @@ QWEN_SPEAKERS = {
 QWEN_DISPLAY = {disp for _sid, (disp, _g, _d) in QWEN_SPEAKERS.items()}
 QWEN_BY_DISPLAY = {disp: (sid, gen, desc) for sid, (disp, gen, desc) in QWEN_SPEAKERS.items()}
 
+# ================= OmniVoice (GPU) — пятый движок озвучки =================
+# k2-fsa/OmniVoice (0.6B): клон по образцу, дизайн голоса по описанию, 26 эмоций.
+# Требует transformers 5.x → живёт в отдельной папке omni/site и отдельном процессе-воркере
+# (omni/worker.py), чтобы не трогать общую GPU-среду Qwen/Vox (transformers 4.57.3).
+# ❗ Русский файнтюн ai4kazakh/omnivoice-kk-ru-en (CC BY-NC 4.0) в сборку НЕ входит:
+# репозиторий gated — без согласования на HF его не скачать (решение Ярослава, 23.12.26).
+# Не возвращать в код/мастер/доки без его прямого слова.
+OMNI_AUTO_NAME = "Авто"            # «голос» без образца: OmniVoice сам выбирает тембр
+OMNI_REPO = "k2-fsa/OmniVoice"     # единственная модель сборки
+OMNI_DIR_NAME = "OmniVoice"
+OMNI_GB = 3.2                      # ≈ГБ на диске (веса 2,45 + аудио-токенизатор 0,77)
+OMNI_MIN_FREE_GB = 4.5             # порог свободной видеопамяти
+OMNI_HF_TREE = "https://huggingface.co/api/models/{repo}/tree/main?recursive=true"
+OMNI_HF_FILE = "https://huggingface.co/{repo}/resolve/main/{file}"
+OMNI_EXT = (".safetensors", ".json", ".txt", ".jinja", ".model")
+OMNI_BASE_SPEED = 1.0              # OmniVoice говорит в естественном темпе
+# родные невербальные теги OmniVoice (ставятся в начало окрашенного предложения)
+OMNI_TAGS = {"радость": "[laughter]", "грусть": "[sigh]",
+             "удивление": "[surprise-oh]", "раздражение": "[dissatisfaction-hnn]"}
+# дизайн голоса: OmniVoice понимает ТОЛЬКО свой словарь признаков (EN, через ", ")
+OMNI_DESIGN_VOCAB = {
+    "american accent", "australian accent", "british accent", "canadian accent", "child",
+    "chinese accent", "elderly", "female", "high pitch", "indian accent", "japanese accent",
+    "korean accent", "low pitch", "male", "middle-aged", "moderate pitch",
+    "portuguese accent", "russian accent", "teenager", "very high pitch", "very low pitch",
+    "whisper", "young adult",
+}
+OMNI_DESIGN_PRESETS = [
+    ("Тёплый женский", "female, young adult, moderate pitch"),
+    ("Низкий мужской", "male, low pitch, middle-aged"),
+    ("Пожилой рассказчик", "male, elderly, low pitch"),
+    ("Ребёнок", "child, high pitch"),
+    ("Девушка-подросток", "female, teenager, high pitch"),
+    ("Юноша", "male, young adult, moderate pitch"),
+    ("Шёпот", "whisper"),
+    ("Очень высокий", "female, very high pitch, young adult"),
+    ("Очень низкий", "male, very low pitch, middle-aged"),
+]
+OMNI_DESIGN_GENDER = [("—", ""), ("женский", "female"), ("мужской", "male")]
+OMNI_DESIGN_AGE = [("—", ""), ("ребёнок", "child"), ("подросток", "teenager"),
+                   ("молодой", "young adult"), ("средних лет", "middle-aged"),
+                   ("пожилой", "elderly")]
+OMNI_DESIGN_PITCH = [("—", ""), ("очень низкий", "very low pitch"),
+                     ("низкий", "low pitch"), ("средний", "moderate pitch"),
+                     ("высокий", "high pitch"), ("очень высокий", "very high pitch")]
+OMNI_DESIGN_ACCENT = [("—", ""), ("русский", "russian accent"),
+                      ("британский", "british accent"), ("американский", "american accent"),
+                      ("австралийский", "australian accent"), ("канадский", "canadian accent"),
+                      ("индийский", "indian accent"), ("китайский", "chinese accent"),
+                      ("японский", "japanese accent"), ("корейский", "korean accent"),
+                      ("португальский", "portuguese accent")]
+
 # Плейбук перевода описания голоса для Qwen3-TTS (просьба Ярослава, 11.11.26).
 # Голос у Qwen проектируется текстовой инструкцией, и примеры `instruct` в
 # документации/карточке модели — английские: «support excels in Chinese and
@@ -635,8 +728,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Своё у неё — только состояние: settings.json, библиотека, журнал (DATA_DIR).
 # Всё тяжёлое (модели ИИ, голоса, vox, tools, кэш книг) читается из общей папки
 # данных 1.11 (BASE_DIR): иначе 2.1 пришлось бы заново качать 6 ГБ моделей.
-APP_VERSION = "2.3"
-APP_TITLE = "FAIR 2.3"
+APP_VERSION = "2.4"
+APP_TITLE = "FAIR 2.4"
 DATA_DIR_NAME = "FAIR21"     # %LOCALAPPDATA%\FAIR21 — настройки версии 2.1
 SHARED_DIR_NAME = "FAIR"     # %LOCALAPPDATA%\FAIR  — модели и инструменты 1.11
 
@@ -1602,7 +1695,7 @@ class VoiceRecorderDialog(ctk.CTkToplevel):
         # когда слот уже заполнен и движок Vox/Qwen
         self.btn_del = None
         if (not self.emotion_mode and self.slot_id is not None
-                and getattr(self.app, "current_engine", "") in ("Vox", "Qwen")
+                and getattr(self.app, "current_engine", "") in ("Vox", "Qwen", "OmniVoice")
                 and (self._cur_info() or {}).get("path")):
             self.btn_del = ctk.CTkButton(body, text="🗑  " + _tr("Удалить голос"),
                                          height=30, corner_radius=3, font=FONT_SMALL,
@@ -3743,6 +3836,80 @@ _XLAT_EXTRA = {
     "✅ Образец передан в Вокс — он появился в списке голосов Vox.":
         "✅ Sample sent to Vox — it now appears in the Vox voice list.",
 }
+_XLAT_EXTRA.update({
+    "OmniVoice (GPU)": "OmniVoice (GPU)",
+    "⚠ OmniVoice требует видеокарту с 4,5 ГБ видеопамяти":
+        "⚠ OmniVoice needs a GPU with 4.5 GB of VRAM",
+    "⚙ Настройки OmniVoice": "⚙ OmniVoice settings",
+    "Настройки OmniVoice": "OmniVoice settings",
+    "Движок OmniVoice": "OmniVoice engine",
+    "Пакет OmniVoice не установлен. Скачать и установить его? (≈130 МБ)":
+        "The OmniVoice package is not installed. Download and install it? (~130 MB)",
+    "✅ Пакет OmniVoice установлен.": "✅ The OmniVoice package is installed.",
+    "Пакет OmniVoice не установлен — движок недоступен. Сначала нужна GPU-среда (движок Vox или первичная установка).":
+        "The OmniVoice package is not installed — the engine is unavailable. "
+        "A GPU environment is required first (the Vox engine or the first-run setup).",
+    "Пакет OmniVoice не установлен — движок недоступен.":
+        "The OmniVoice package is not installed — the engine is unavailable.",
+    "Воркер OmniVoice не запустился: ": "The OmniVoice worker failed to start: ",
+    "Воркер OmniVoice аварийно завершился: ": "The OmniVoice worker crashed: ",
+    "Воркер OmniVoice завершился (код %s).": "The OmniVoice worker exited (code %s).",
+    "Воркер OmniVoice вернул непонятный ответ.": "The OmniVoice worker returned an unexpected reply.",
+    "Ошибка OmniVoice": "OmniVoice error",
+    "OmniVoice: модель на месте.": "OmniVoice: the model is in place.",
+    "Модель OmniVoice не скачана — выберите движок OmniVoice ещё раз, чтобы докачать её.":
+        "The OmniVoice model is not downloaded — re-select the OmniVoice engine to download it.",
+    "✅ Модель OmniVoice скачана": "✅ The OmniVoice model has been downloaded",
+    "OmniVoice не установлен: ": "OmniVoice was not installed: ",
+    "Пакет OmniVoice не установлен: ": "The OmniVoice package was not installed: ",
+    "OmniVoice: среда и пакеты…": "OmniVoice: environment and packages…",
+    "GPU-среда для OmniVoice (≈2,5 ГБ)…": "GPU environment for OmniVoice (~2.5 GB)…",
+    "OmniVoice — лёгкий, выразительный": "OmniVoice — light and expressive",
+    "0.6B: клон по образцу, дизайн голоса, 26 эмоций":
+        "0.6B: voice cloning, voice design, 26 emotions",
+    "4,5 ГБ VRAM": "4.5 GB VRAM",
+    "≈3,2 ГБ": "≈3.2 GB",
+    "Шаги синтеза": "Synthesis steps",
+    "Скачать": "Download",
+    "Описание голоса (по-английски)": "Voice description (in English)",
+    "Пол": "Gender",
+    "Возраст": "Age",
+    "Тон": "Pitch",
+    "Шёпот": "Whisper",
+    "Текст прослушки": "Preview text",
+    "Имя голоса в списке": "Voice name in the list",
+    "Сгенерировать и послушать": "Generate and listen",
+    "Сначала прослушай вариант.": "Listen to a take first.",
+    "Генерирую голос…": "Generating the voice…",
+    "Голос сохранён в списке — работает как клон.":
+        "The voice is saved to the list — it works as a clone.",
+    "Опишите голос — например: female, young adult, moderate pitch":
+        "Describe the voice — for example: female, young adult, moderate pitch",
+    "OmniVoice не знает: ": "OmniVoice does not understand: ",
+    "Доступно: female, male, child, teenager, young adult, middle-aged, elderly, very low…very high pitch, moderate pitch, whisper, … accent":
+        "Available: female, male, child, teenager, young adult, middle-aged, elderly, "
+        "very low…very high pitch, moderate pitch, whisper, … accent",
+    "Опиши голос — OmniVoice понимает набор признаков: пол, возраст, высота голоса, акцент, шёпот. Выбери готовые или собери своё описание по-английски.":
+        "Describe the voice — OmniVoice understands a fixed set of traits: gender, age, "
+        "pitch, accent, whisper. Pick a preset or build your own English description.",
+    "без образца — тембр выбирает OmniVoice": "no sample — OmniVoice picks the timbre",
+    "Голос: Авто — OmniVoice сам выберет тембр": "Voice: Auto — OmniVoice picks the timbre",
+    "дизайн по описанию": "designed from a description",
+    "клон по образцу": "cloned from a sample",
+    "OmniVoice: модель не скачана — откройте «⚙ Настройки OmniVoice».":
+        "OmniVoice: the model is not downloaded — open “⚙ OmniVoice settings”.",
+    "🎭 Разметю текст эмоциями — 4 родных тега и образцы эмоций":
+        "🎭 Adding emotions — 4 native tags plus emotion samples",
+})
+_XLAT_EXTRA.update({
+    "Сокращает статьи, документы и книги с помощью ИИ и озвучивает их: Vox, Qwen, OmniVoice и Piper. Клон голоса по образцу, эмоции, книга по голосам.":
+        "Condenses articles, documents and books with AI and reads them aloud: "
+        "Vox, Qwen, OmniVoice and Piper. Voice cloning, emotions, multi-voice books.",
+    "✅ Настройки OmniVoice сохранены.": "✅ OmniVoice settings saved.",
+    "«Авто» — голос без образца: тембр выбирает OmniVoice":
+        "“Auto” is a voice without a sample: OmniVoice picks the timbre itself",
+    "встроенный голос Qwen — образца нет": "built-in Qwen voice — no sample",
+})
 TR_RU_EN.update(_XLAT_EXTRA)
 # ОБРАТНАЯ сторона тоже обязательна: без неё строки, созданные по-английски
 # (подсказка движка, кнопки Qwen), при переключении на русский остаются
@@ -3954,7 +4121,7 @@ except Exception:               # tkinterdnd2 нет — окно обычное
 
 class ModernTTSApp(*_APP_BASE):
     REF_TEXT = "Привет! Это образец голоса для синтеза речи."
-    ENGINE_VALUES = ["Piper (CPU)", "Vox (GPU)", "Qwen (GPU)"]
+    ENGINE_VALUES = ["Piper (CPU)", "Vox (GPU)", "Qwen (GPU)", "OmniVoice (GPU)"]
     SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
     PLACEHOLDER = ("Вставьте ссылку на статью или видео, текст — или перетащите сюда файл "
                    "(pdf, docx, epub, fb2, txt...).\n\n"
@@ -4178,6 +4345,12 @@ class ModernTTSApp(*_APP_BASE):
             "temperature": 0.8, "repetition_penalty": 1.1,
             "free_after": False,
         }
+        # --- OmniVoice (пятый движок): отдельный воркер-процесс и своя среда ---------
+        self._omni_proc = None          # процесс-воркер (обмен JSON-строками)
+        self._omni_log = None
+        self._omni_lock = threading.Lock()
+        self.omni_cfg = {"device": "auto", "precision": "bf16", "num_step": 32,
+                         "language": "auto", "guidance_scale": 2.0, "free_after": False}
         self.speech_rate = 1.0
         self.vox_fast_var = ctk.BooleanVar(value=False)
         self._sd_stream = None
@@ -4925,7 +5098,7 @@ class ModernTTSApp(*_APP_BASE):
                     box.select()
             except Exception:
                 pass
-        if preset in ("vox", "vox_classic", "0.6B", "1.7B"):
+        if preset in ("vox", "vox_classic", "0.6B", "1.7B", "omni"):
             try:
                 self._setup_goto(1)
             except Exception:
@@ -5411,6 +5584,8 @@ class ModernTTSApp(*_APP_BASE):
         _voxen_l = bool(self._vox_extra_weights("voxen"))
         _q06_l = _qwen_size_installed("0.6B")
         _q17_l = _qwen_size_installed("1.7B")
+        _omni_l = self._omni_ready()
+        _omni_ok = bool(gvram and gvram >= 4.5)
 
         self._setup_vox_classic = ctk.BooleanVar(value=_classic_l or _vox_ok)
         self._setup_vox_turbo = ctk.BooleanVar(value=_turbo_l)
@@ -5418,6 +5593,7 @@ class ModernTTSApp(*_APP_BASE):
         self._setup_vox_en = ctk.BooleanVar(value=_voxen_l)
         self._setup_q06 = ctk.BooleanVar(value=_q06_l or (_q06_ok and not _q17_ok))
         self._setup_q17 = ctk.BooleanVar(value=_q17_l or _q17_ok)
+        self._setup_omni = ctk.BooleanVar(value=_omni_l or _omni_ok)
         self._setup_piper_var = ctk.BooleanVar(value=True)   # в комплекте — только для вида
 
         _opt_row(sbody, "Piper — очень быстро",
@@ -5451,6 +5627,11 @@ class ModernTTSApp(*_APP_BASE):
                            _tr("Лёгкая модель: клон голоса по образцу"),
                            _tr("≈5 ГБ"), _tr("4 ГБ VRAM"), self._setup_q06,
                            locked=_q06_l, avail=_q06_l or _q06_ok)
+        obj_omni = _opt_row(sbody, "OmniVoice — лёгкий, выразительный",
+                            _tr("0.6B: клон по образцу, дизайн голоса, 26 эмоций"),
+                            _tr("≈3,2 ГБ"), _tr("4,5 ГБ VRAM"), self._setup_omni,
+                            locked=_omni_l, avail=_omni_l or _omni_ok)
+        self._setup_row_omni = obj_omni
 
         if not gvram:
             ctk.CTkLabel(sbody, text="⚠ " + _tr("нет видеокарты — Vox и Qwen недоступны"),
@@ -5669,7 +5850,7 @@ class ModernTTSApp(*_APP_BASE):
                 pass
 
         self._setup_boxes = {"vox": (obj_classic,), "vox_classic": (obj_classic,),
-                             "0.6B": obj_q06, "1.7B": obj_q17}
+                             "0.6B": obj_q06, "1.7B": obj_q17, "omni": obj_omni}
         self._setup_goto = _goto
         self._apply_setup_preset(preset)
         _goto(_state["step"])
@@ -5998,6 +6179,60 @@ class ModernTTSApp(*_APP_BASE):
                     elif "0.6B" in _q_sizes:
                         self.qwen_size = "0.6B"
                     self.save_settings()
+                if self._setup_omni.get() and not self._omni_ready() \
+                        and not self._setup_cancel.is_set():
+                    _state["row"] = obj_omni
+                    self._ui(obj_omni.progress_show)
+                    set_info(_tr("OmniVoice: среда и пакеты…"))
+                    if not self._omni_installed() and not self._setup_cancel.is_set():
+                        if not self._vox_installed():
+                            set_info(_tr("GPU-среда для OmniVoice (≈2,5 ГБ)…"))
+                            self._vox_cancelled = False
+
+                            def oenv_prog(t, v):
+                                set_info("OmniVoice · " + str(t))
+                                if v is not None:
+                                    set_bar(v)
+
+                            def oenv_line(line):
+                                if self._setup_cancel.is_set():
+                                    self._vox_cancelled = True
+                                    p = getattr(self, "_vox_proc", None)
+                                    try:
+                                        if p is not None and p.poll() is None:
+                                            p.kill()
+                                    except Exception:
+                                        pass
+                                set_info("OmniVoice · " + str(line)[:120])
+
+                            ok_env, detail_env = self._vox_install_work(oenv_prog, oenv_line)
+                            if ok_env:
+                                self._ui(self._vox_ready)
+                            elif not self._setup_cancel.is_set():
+                                self._ui(_idle_again, _tr("GPU-среда не установлена: ")
+                                         + str(detail_env)[-160:])
+                                return
+                        if not self._setup_cancel.is_set() and not self._omni_installed():
+                            ok_pkg, detail_pkg = self._omni_pip_install(
+                                lambda line: set_info("OmniVoice · " + str(line)[:120]))
+                            if not ok_pkg and not self._setup_cancel.is_set():
+                                failed["v"] = True
+                                set_info(_tr("Пакет OmniVoice не установлен: ")
+                                         + str(detail_pkg)[-160:])
+                    if not failed["v"] and not self._setup_cancel.is_set():
+                        try:
+                            def oprog(p, name):
+                                set_info(f"OmniVoice: {p:.0f}% · {name}")
+                                set_bar(p / 100.0)
+
+                            self._omni_fetch(on_progress=oprog,
+                                             cancel=self._setup_cancel)
+                        except Exception as e:
+                            failed["v"] = True
+                            _flog(f"OmniVoice: ошибка — {e}")
+                            if not self._setup_cancel.is_set():
+                                set_info(_tr("OmniVoice не установлен: ") + str(e)[-160:])
+                    self._ui(obj_omni.progress_hide)
                 if self._setup_cancel.is_set():
                     self._ui(_idle_again, _tr("Установка прервана — продолжите позже"))
                     return
@@ -6116,11 +6351,12 @@ class ModernTTSApp(*_APP_BASE):
 
     def _refresh_voices(self, select=None):
         """Пересобрать список голосов после установки нового."""
-        self.after(60, self._sync_docbar_voice)
         self.scan_models()
         try:
             if self.current_engine == "Piper":
                 self.tts_combo.configure(values=sorted(self.tts_models.keys()))
+            elif self.current_engine == "OmniVoice":
+                self.tts_combo.configure(values=self._omni_combo_values())
             else:
                 self.tts_combo.configure(values=self.voice_values(
                     self.current_engine if self.current_engine in ("Vox", "Qwen") else None))
@@ -6986,6 +7222,19 @@ class ModernTTSApp(*_APP_BASE):
                 pass
             self._polish_cursors(child)
 
+    def _show_voice_play(self, show):
+        """▶ у списка голосов — только у движков с голосами-образцами (Qwen, OmniVoice)."""
+        try:
+            b = getattr(self, "btn_voice_play", None)
+            if b is None:
+                return
+            if show:
+                b.grid()
+            else:
+                b.grid_remove()
+        except Exception:
+            pass
+
     def _show_custom_voice(self, show):
         """Большая кнопка «Образец голоса». Эмоции — внутри окна образца."""
         try:
@@ -6994,7 +7243,8 @@ class ModernTTSApp(*_APP_BASE):
                 # у Vox — тоже сразу после них (порядок задаёт _show_vox_tools;
                 # якорь — ползунок скорости, он всегда на экране)
                 anchor = (self._tts_voice_row
-                          if getattr(self, "current_engine", "") == "Qwen" else self.rate_row)
+                          if getattr(self, "current_engine", "") in ("Qwen", "OmniVoice")
+                          else self.rate_row)
                 self.btn_add_voice.pack(fill="x", padx=12, pady=(0, 10), before=anchor)
             else:
                 self.btn_add_voice.pack_forget()
@@ -7323,6 +7573,16 @@ class ModernTTSApp(*_APP_BASE):
                 if not info or not path or not os.path.exists(path):
                     continue
                 out.append(self._voice_entry_custom(name, vid, info))
+        elif eng == "OmniVoice":
+            out.append({"name": OMNI_AUTO_NAME, "kind": "OmniVoice",
+                        "sub": _tr("без образца — тембр выбирает OmniVoice"),
+                        "vid": None, "custom": False})
+            for name in self._omni_voice_values():
+                vid, info = self._find_voice(name)
+                path = (info or {}).get("path") or ""
+                if not info or not path or not os.path.exists(path):
+                    continue
+                out.append(self._voice_entry_custom(name, vid, info))
         else:
             for name in self.voice_values("Vox"):
                 vid, info = self._find_voice(name)
@@ -7535,6 +7795,24 @@ class ModernTTSApp(*_APP_BASE):
                     pass
         threading.Thread(target=work, daemon=True).start()
 
+    def _play_selected_voice(self):
+        """▶ у списка голосов: прослушать образец ВЫБРАННОГО голоса (не меняя выбор)."""
+        try:
+            name = self.tts_combo.get() or ""
+        except Exception:
+            name = ""
+        name = name or (getattr(self, "current_tts_name", None) or "")
+        if not name:
+            self.update_status("🔇 " + _tr("Голос не выбран."))
+            return
+        if self.current_engine == "OmniVoice" and name == OMNI_AUTO_NAME:
+            self.update_status("🔇 " + _tr("«Авто» — голос без образца: тембр выбирает OmniVoice"))
+            return
+        if self.current_engine == "Qwen" and name in QWEN_DISPLAY:
+            self.update_status(f"🔇 {name}: " + _tr("встроенный голос Qwen — образца нет"))
+            return
+        self._voices_play(name)
+
     def _voices_play_mark(self):
         """▶/■ только на нужной карточке — без перерисовки всего списка (16.11.26)."""
         cur = getattr(self, "_voice_play_name", "")
@@ -7543,6 +7821,15 @@ class ModernTTSApp(*_APP_BASE):
             try:
                 b.configure(text=("■" if on else "▶"),
                             text_color=(COLOR_BRAND if on else COLOR_TEXT_SEC))
+            except Exception:
+                pass
+        b2 = getattr(self, "btn_voice_play", None)
+        if b2 is not None:
+            try:
+                sel = self.tts_combo.get() or ""
+                on2 = bool(cur) and cur == sel
+                b2.configure(text=("■" if on2 else "▶"),
+                             text_color=(COLOR_BRAND if on2 else COLOR_TEXT_SEC))
             except Exception:
                 pass
 
@@ -8578,7 +8865,6 @@ class ModernTTSApp(*_APP_BASE):
     def _retr_v21(self):
         """Подписи редизайна 2.1 — заново под текущий язык (собраны из частей)."""
         try:
-            self.btn_len_custom.configure(text=_tr("Своя"))
             self.btn_play.configure(text="▶  " + _tr("Озвучить"))
             self.btn_book.configure(text="📖  " + _tr("Книга по голосам"))
             self.btn_book_emo.configure(text="🎭  " + _tr("Эмоции"))
@@ -8594,7 +8880,6 @@ class ModernTTSApp(*_APP_BASE):
             self._lib_style_chips()
             self._lib_render()
             self._update_docbar()
-            self._sync_docbar_voice()
             self._sync_vox_voice_field()      # описание голоса — на новом языке
         except Exception as e:
             print(f"⚠️ подписи 2.1: {e}")
@@ -8616,74 +8901,10 @@ class ModernTTSApp(*_APP_BASE):
         except Exception:
             pass
 
-    # ── строка «Длина · голос · счётчик» ─────────────────────────────────────
-
-    LEN_PRESETS = {"10%": "Только суть (10%)", "30%": "Очень кратко (30%)",
-                   "50%": "Кратко (50%)", "100%": "Речь для озвучки (100%)"}
-
-    def _on_len_segment(self, label):
-        preset = self.LEN_PRESETS.get(label)
-        if not preset:
-            return
-        try:
-            self.preset_menu.set(preset)
-        except Exception:
-            pass
-        try:
-            self.on_preset_select(preset)
-        except Exception as e:
-            print(f"⚠️ длина: {e}")
-
-    def _sync_len_segment(self, preset=None):
-        """Подсветить сегмент длины, если пресет — один из четырёх основных."""
-        try:
-            name = preset or self.preset_menu.get()
-        except Exception:
-            return
-        for label, value in self.LEN_PRESETS.items():
-            if value == name:
-                try:
-                    self.len_seg.set(label)
-                except Exception:
-                    pass
-                return
-
-    def _sync_docbar_voice(self):
-        """Чип голоса в строке документа: «EN-Ryan-high · PIPER»."""
-        try:
-            voice = _voice_pretty(self.tts_combo.get() or "—")
-            eng = (self.current_engine or "").upper()
-            self.doc_voice_chip.configure(text=f"{voice} · {eng}" if eng else voice)
-        except Exception:
-            pass
-
-    def _docbar_voice_click(self):
-        """Быстрый выбор голоса из строки документа — тем же списком, что в инспекторе."""
-        try:
-            values = list(self.tts_combo.cget("values") or [])
-        except Exception:
-            values = []
-        if not values:
-            return
-        cur = self.tts_combo.get()
-        items = [(("● " if v == cur else "   ") + _voice_pretty(v),
-                  (lambda val=v: self._docbar_pick_voice(val))) for v in values]
-        try:
-            x = self.doc_voice_chip.winfo_rootx()
-            y = self.doc_voice_chip.winfo_rooty() + self.doc_voice_chip.winfo_height()
-            _FairMenu(self, items, x, y)
-        except Exception:
-            pass
-
-    def _docbar_pick_voice(self, name):
-        try:
-            self.tts_combo.set(name)
-            self.on_tts_change(name)
-        except Exception as e:
-            print(f"⚠️ голос: {e}")
+    # ── счётчики шапки: слова и длительность (знаки — _update_char_count) ──
 
     def _update_docbar(self):
-        """Счётчик слов и оценка длительности озвучки в строке документа."""
+        """Счётчик слов и оценка длительности озвучки — в шапке, за «N зн.»."""
         try:
             text = self.result_box.get("1.0", "end-1c")
         except Exception:
@@ -9117,8 +9338,8 @@ class ModernTTSApp(*_APP_BASE):
         tts = make_card("ОЗВУЧКА")
 
         self.engine_menu = SegmentToggle(tts, values=self.ENGINE_VALUES,
-                                         labels=["Piper", "Vox", "Qwen"],
-                                         command=self.on_engine_change, height=30, btn_width=86)
+                                         labels=["Piper", "Vox", "Qwen", "OmniVoice"],
+                                         command=self.on_engine_change, height=30, btn_width=62)
         self.engine_menu.pack(fill="x", padx=12, pady=(0, 3))
 
         # Пояснение к выбранному движку (для Vox — требование к видеопамяти)
@@ -9200,6 +9421,21 @@ class ModernTTSApp(*_APP_BASE):
         self.qwen_seed_var = ctk.StringVar(value="0")
         self.qwen_fixed_var = ctk.BooleanVar(value=False)
 
+        # ----- OmniVoice: инструменты движка (видны только когда выбран OmniVoice) -----
+        self.omni_row = ctk.CTkFrame(tts, width=1, fg_color="transparent")
+        self.omni_row.grid_columnconfigure(0, weight=1)
+        self.omni_row.grid_columnconfigure(1, weight=1)
+        self.btn_omni_design = ctk.CTkButton(
+            self.omni_row, text=_tr("✨ Дизайн голоса"), height=28, corner_radius=3,
+            font=FONT_SMALL, fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+            text_color=COLOR_TEXT_MAIN, command=self._omni_design_dialog)
+        self.btn_omni_design.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 3))
+        self.btn_omni_cfg = ctk.CTkButton(
+            self.omni_row, text=_tr("⚙ Настройки OmniVoice"), height=28, corner_radius=3,
+            font=FONT_SMALL, fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+            text_color=COLOR_TEXT_MAIN, command=self._omni_settings_dialog)
+        self.btn_omni_cfg.grid(row=1, column=0, columnspan=2, sticky="ew")
+
         # как верхний список «Сжатие»: тот же CTkOptionMenu и те же цвета;
         # класс _VoiceOptionMenu показывает «EN-Ryan-high», внутри хранит имя файла
         self.tts_combo = _VoiceOptionMenu(voice_row, values=[], font=FONT_SMALL, height=30,
@@ -9209,6 +9445,16 @@ class ModernTTSApp(*_APP_BASE):
                                            dropdown_fg_color=COLOR_CARD2, dropdown_text_color=COLOR_TEXT_MAIN,
                                            dropdown_hover_color=COLOR_SELECT)
         self.tts_combo.grid(row=0, column=0, sticky="ew")
+        # ▶ справа от выбранного голоса (просьба Ярослава, 23.12.26): послушать
+        # образец прямо из этого меню, не меняя выбор (Qwen/OmniVoice).
+        self.btn_voice_play = ctk.CTkButton(voice_row, text="▶", width=30, height=30,
+                                            corner_radius=3, font=FONT_TINY,
+                                            fg_color=COLOR_FILL_SOFT, hover_color=COLOR_SELECT,
+                                            text_color=COLOR_TEXT_SEC,
+                                            command=self._play_selected_voice)
+        self.btn_voice_play.grid(row=0, column=1, sticky="e", padx=(6, 0))
+        self._tip(self.btn_voice_play, _tr("Прослушать голос"))
+        self.btn_voice_play.grid_remove()   # показываем для Qwen/OmniVoice (_show_voice_play)
 
         self.rate_row = ctk.CTkFrame(tts, width=1, fg_color="transparent")
         self.rate_row.pack(fill="x", padx=12, pady=(0, 6))
@@ -9254,35 +9500,9 @@ class ModernTTSApp(*_APP_BASE):
         self._build_models_panel()
 
         # ---------------- документ ----------------
-        # Строка «Длина · голос · счётчик» (макет 2.1): пресеты сжатия под рукой,
-        # справа — живой счётчик слов и оценка длительности озвучки.
-        docbar = ctk.CTkFrame(self.main_area, fg_color="transparent")
-        docbar.grid(row=1, column=0, columnspan=2, sticky="ew", padx=18, pady=(12, 0))
-        docbar.grid_columnconfigure(5, weight=1)
-        ctk.CTkLabel(docbar, text=_tr("Длина"), font=FONT_SECTION,
-                     text_color=COLOR_TEXT_SEC).grid(row=0, column=0, sticky="w", padx=(0, 8))
-        self.len_seg = SegmentToggle(docbar, values=["10%", "30%", "50%", "100%"],
-                                     command=self._on_len_segment, height=26, btn_width=44)
-        self.len_seg.grid(row=0, column=1, sticky="w")
-        self.btn_len_custom = ctk.CTkButton(docbar, text=_tr("Своя"), width=56, height=26,
-                                            corner_radius=R_PILL, font=FONT_TINY,
-                                            fg_color="transparent", hover_color=COLOR_SELECT,
-                                            border_width=1, border_color=COLOR_BORDER,
-                                            text_color=COLOR_TEXT_SEC,
-                                            command=self.edit_selected_preset)
-        self.btn_len_custom.grid(row=0, column=2, padx=(6, 10))
-
-        self.doc_voice_chip = ctk.CTkButton(docbar, text="", height=26, corner_radius=R_PILL,
-                                            font=FONT_TINY, fg_color=COLOR_CARD,
-                                            hover_color=COLOR_SELECT, text_color=COLOR_TEXT_MAIN,
-                                            border_width=1, border_color=COLOR_BORDER,
-                                            width=118, command=self._docbar_voice_click)
-        self.doc_voice_chip.grid(row=0, column=3, sticky="w")
-
-        self.doc_words_label = ctk.CTkLabel(docbar, text="", font=FONT_TINY,
-                                            text_color=COLOR_TEXT_SEC)
-        self.doc_words_label.grid(row=0, column=5, sticky="e", padx=(10, 2))
-
+        # Строка docbar (чип голоса, пресеты «Длина», счётчик слов) убрана из
+        # приложения целиком (просьба Ярослава, 23.12.26). Счётчик слов и оценка
+        # длительности — в шапке, сразу ЗА количеством знаков «N зн.».
         header = ctk.CTkFrame(self.main_area, fg_color="transparent")
         header.grid(row=2, column=0, columnspan=2, sticky="ew", padx=18, pady=(10, 6))
         header.grid_columnconfigure(2, weight=1)
@@ -9290,8 +9510,13 @@ class ModernTTSApp(*_APP_BASE):
         ctk.CTkLabel(header, text="", font=(FONT_FAMILY, 10, "bold"),
                      text_color=COLOR_TEXT_SEC).grid(row=0, column=0, sticky="w", padx=(0, 0))
 
-        self.char_count_label = ctk.CTkLabel(header, text="", font=FONT_TINY, text_color=COLOR_TEXT_SEC)
-        self.char_count_label.grid(row=0, column=1, padx=(10, 0), sticky="w")
+        counts = ctk.CTkFrame(header, fg_color="transparent")
+        counts.grid(row=0, column=1, padx=(10, 0), sticky="w")
+        self.char_count_label = ctk.CTkLabel(counts, text="", font=FONT_TINY, text_color=COLOR_TEXT_SEC)
+        self.char_count_label.pack(side="left")
+        self.doc_words_label = ctk.CTkLabel(counts, text="", font=FONT_TINY,
+                                            text_color=COLOR_TEXT_SEC)
+        self.doc_words_label.pack(side="left", padx=(8, 0))
 
         # порядок в шапке (Ярослав, 14.11.26): «📖 Книга по голосам» — слева от
         # «Ударение», своим цветом (тёмная зелень). Кнопка «Вставить» убрана.
@@ -10876,6 +11101,8 @@ class ModernTTSApp(*_APP_BASE):
         if self.current_engine == "Qwen":
             vals = list(QWEN_DISPLAY)
             return vals + [v for v in self.voice_values("Qwen") if v not in vals]
+        if self.current_engine == "OmniVoice":
+            return [OMNI_AUTO_NAME] + self._omni_voice_values()
         return self.voice_values("Vox")
 
     @staticmethod
@@ -13021,7 +13248,7 @@ class ModernTTSApp(*_APP_BASE):
         if not isinstance(info, dict):
             return "Vox"
         e = info.get("engine")
-        if e in ("Vox", "Qwen"):
+        if e in ("Vox", "Qwen", "OmniVoice"):
             return e
         if info.get("instruct"):
             return "Qwen"                       # дизайн-голос — это Qwen
@@ -15421,6 +15648,9 @@ class ModernTTSApp(*_APP_BASE):
         if keep != "Qwen" and getattr(self, "_qwen_models", None):
             self._qwen_free()
             freed.append("Qwen")
+        if keep != "OmniVoice" and getattr(self, "_omni_proc", None) is not None:
+            self._omni_free()
+            freed.append("OmniVoice")
         if keep != "Piper" and self.tts_voice is not None:
             self.tts_voice = None
             self.current_tts_name = None
@@ -15753,7 +15983,7 @@ class ModernTTSApp(*_APP_BASE):
             return
         dlg = ctk.CTkToplevel(self)
         dlg.title(_tr("Дизайн голоса"))
-        dlg.geometry("440x490")
+        dlg.geometry("660x490")            # 1,5× ширины, как у Vox (просьба Ярослава, 23.12.26)
         _center_on_parent(dlg)
         dlg.transient(self)
         dlg.configure(fg_color=COLOR_BG)   # фон окна в палитре приложения
@@ -15843,7 +16073,7 @@ class ModernTTSApp(*_APP_BASE):
             self._bind_clipboard_keys(_e._entry)
             self._attach_text_menu(_e._entry)
         status = ctk.CTkLabel(dlg, text="", font=FONT_SMALL, text_color=COLOR_TEXT_SEC,
-                              anchor="w", justify="left", wraplength=400)
+                              anchor="w", justify="left", wraplength=620)
         status.pack(fill="x", padx=16, pady=(10, 6))
         state = {"wav": None, "ins": "", "sample": ""}
 
@@ -15931,7 +16161,7 @@ class ModernTTSApp(*_APP_BASE):
         # окно по высоте содержимого — без пустого «подвала» (Ярослав, 04.11.26)
         dlg.update_idletasks()
         try:
-            dlg.geometry(f"440x{max(200, dlg.winfo_reqheight())}")
+            dlg.geometry(f"660x{max(200, dlg.winfo_reqheight())}")
             _center_on_parent(dlg)
         except Exception:
             pass
@@ -15952,7 +16182,7 @@ class ModernTTSApp(*_APP_BASE):
             return
         dlg = ctk.CTkToplevel(self)
         dlg.title(_tr("Дизайн голоса"))
-        dlg.geometry("440x520")
+        dlg.geometry("660x520")            # 1,5× ширины (просьба Ярослава, 23.12.26)
         _center_on_parent(dlg)
         dlg.transient(self)
         dlg.configure(fg_color=COLOR_BG)   # фон окна в палитре приложения
@@ -15978,7 +16208,7 @@ class ModernTTSApp(*_APP_BASE):
             return b
 
         ins = box(58)
-        # Плейбук — чипы рядами по ширине окна: 30 формулировок в дропдаун не
+        # Плейбук — чипы рядами по ширине окна: 60 формулировок в дропдаун не
         # влезают (список растёт вниз за экран, прокрутки нет), ряды — влезают.
         # Подписи по-русски, в модель уходит английская формулировка (VoxCPM2
         # описание тембра по-русски не понимает).
@@ -16005,7 +16235,7 @@ class ModernTTSApp(*_APP_BASE):
 
         pb = ctk.CTkFrame(dlg, fg_color="transparent")
         pb.pack(fill="x", padx=16, pady=(4, 2))
-        for _c in range(5):                   # 30 чипов по 5 в ряду — 6 рядов
+        for _c in range(5):                   # 60 чипов по 5 в ряду — 12 рядов (окно 660px: чипы шире)
             pb.grid_columnconfigure(_c, weight=1)
         for idx, (ru, _en) in enumerate(VOX_DESIGN_PRESETS):
             b = ctk.CTkButton(pb, text=ru, height=22, corner_radius=3, font=FONT_TINY,
@@ -16136,7 +16366,7 @@ class ModernTTSApp(*_APP_BASE):
         # окно по высоте содержимого — без пустого «подвала»
         dlg.update_idletasks()
         try:
-            dlg.geometry(f"440x{max(200, dlg.winfo_reqheight())}")
+            dlg.geometry(f"660x{max(200, dlg.winfo_reqheight())}")
             _center_on_parent(dlg)
         except Exception:
             pass
@@ -16383,8 +16613,9 @@ class ModernTTSApp(*_APP_BASE):
                 "custom_presets": self.custom_presets,
                 "instruction": self.instruction_entry.get("1.0", "end-1c").strip(),
                 "auto_play": bool(self.auto_play_var.get()),
-                "emo_auto": bool(self.emo_auto_var.get() if self.current_engine in ("Vox", "Qwen")
-                                  else self._emo_pref),
+                "emo_auto": bool(self.emo_auto_var.get()
+                                 if self.current_engine in ("Vox", "Qwen", "OmniVoice")
+                                 else self._emo_pref),
                 "chunks_on": bool(self.chunk_var.get()),
                 "chunks_count": self._chunks_settings()[1],
                 "chunks_by": bool(self.chapters_var.get()),
@@ -16408,6 +16639,7 @@ class ModernTTSApp(*_APP_BASE):
             "vox_variant": getattr(self, "vox_variant", "turbo"),
                 "qwen_cfg": dict(self.qwen_cfg),
                 "qwen_size": self.qwen_size,
+                "omni_cfg": dict(getattr(self, "omni_cfg", {}) or {}),
                 "setup_preview": bool(getattr(self, "setup_preview", False)),
                 "setup_done": bool(getattr(self, "setup_done", False)),
                 "qwen_instruct": (self.qwen_instruct.get()
@@ -16445,7 +16677,7 @@ class ModernTTSApp(*_APP_BASE):
                 info["path"] = candidate
         # у старых голосов метки движка нет: instruct — дизайн Qwen, остальные — Vox.
         # пустой слот не мигрируем: он достанется тому движку, который первым запишет
-        if info.get("path") and info.get("engine") not in ("Vox", "Qwen"):
+        if info.get("path") and info.get("engine") not in ("Vox", "Qwen", "OmniVoice"):
             info["engine"] = "Qwen" if info.get("instruct") else "Vox"
         return info
 
@@ -16503,7 +16735,8 @@ class ModernTTSApp(*_APP_BASE):
         ev = data.get("engine_voices")
         if isinstance(ev, dict):
             self.engine_voices = {k: v for k, v in ev.items()
-                                  if k in ("Vox", "Qwen", "Piper") and isinstance(v, str) and v}
+                                  if k in ("Vox", "Qwen", "OmniVoice", "Piper")
+                                  and isinstance(v, str) and v}
 
         # голоса персонажей «Книги по голосам» — помним между запусками
         bc = data.get("book_cast")
@@ -16642,17 +16875,33 @@ class ModernTTSApp(*_APP_BASE):
         except Exception:
             pass
         self.qwen_fixed_var.set(bool(data.get("qwen_seed_on", False)))
+        oc = data.get("omni_cfg")
+        if isinstance(oc, dict):
+            for key in ("device", "precision", "language"):
+                if isinstance(oc.get(key), str):
+                    self.omni_cfg[key] = oc[key]
+            try:
+                self.omni_cfg["num_step"] = max(8, min(64, int(oc.get("num_step", 32))))
+            except Exception:
+                pass
+            try:
+                self.omni_cfg["guidance_scale"] = max(0.5, min(4.0, float(oc.get("guidance_scale", 2.0))))
+            except Exception:
+                pass
+            self.omni_cfg["free_after"] = bool(oc.get("free_after", False))
         self.llm_gpu_var.set(bool(data.get("llm_gpu", False)))
         self._update_gpu_labels()
         self._sync_chunk_menu()
 
         engine = data.get("engine", "Piper")   # по умолчанию — Piper: работает без дополнений
-        if engine not in ("Piper", "Vox", "Qwen"):
+        if engine not in ("Piper", "Vox", "Qwen", "OmniVoice"):
             engine = "Piper"
         if engine == "Qwen" and not self._qwen_installed():
             engine = "Piper"                   # пакет qwen-tts не установлен — тихий откат
         if engine == "Vox" and not self._vox_installed():
             engine = "Piper"                   # дополнение Vox не поставлено — молча на Piper
+        if engine == "OmniVoice" and not self._omni_installed():
+            engine = "Piper"                   # среды OmniVoice нет — тихий откат
         self._apply_engine(engine)
 
         voice = data.get("tts_voice")
@@ -16723,9 +16972,847 @@ class ModernTTSApp(*_APP_BASE):
         self.update_status(f"✅ Настройки восстановлены: {engine}, "
                            f"«{_voice_pretty(self.tts_combo.get())}».")
 
+    # ================= OMNIVOICE (GPU) =================
+    # Модель k2-fsa/OmniVoice (0.6B) — одна; русский файнтюн в сборку не входит (gated).
+    # Требуют transformers 5.x, а общая GPU-среда (Qwen/Vox) держит 4.57.3 → OmniVoice
+    # живёт в своей папке omni/site и работает в отдельном процессе-воркере (omni/worker.py).
+    # Обмен — по одной JSON-строке на stdin/stdout; torch берётся общий из vox/site.
+
+    OMNI_PKG_PINS = ["omnivoice==0.2.1", "transformers==5.16.1", "tokenizers==0.23.1",
+                     "huggingface-hub==1.33.0", "safetensors==0.8.0"]
+    OMNI_PKG_EXTRA = ["soundfile", "pydub", "librosa"]
+
+    OMNI_WORKER_SRC = r'''# -*- coding: utf-8 -*-
+"""Воркер OmniVoice для FAIR: отдельный процесс со своей средой (transformers 5.x).
+
+Запуск:  <python> worker.py            (BASE_DIR = две папки выше этого файла: <BASE>/omni/worker.py)
+Протокол: по одной JSON-строке на stdin/stdout. stdout — ТОЛЬКО протокол (логи идут в stderr).
+
+Команды:
+  {"cmd": "ping"}
+  {"cmd": "synth", "model_dir": "...", "device": "auto|gpu|cpu", "precision": "bf16|fp16|fp32",
+   "text": "...", "instruct": null|"female, young adult, moderate pitch",
+   "ref_wav": null|"C:/...wav", "ref_text": null|"...",
+   "language": null|"Russian", "num_step": 32, "guidance_scale": 2.0, "speed": null,
+   "out": "C:/...wav"}
+  {"cmd": "unload"}
+  {"cmd": "shutdown"}
+Ответ: {"ok": true, ...} либо {"ok": false, "error": "..."}
+"""
+import gc
+import json
+import os
+import sys
+import time
+import traceback
+import wave
+
+
+def _paths():
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return base, os.path.join(base, "omni", "site"), os.path.join(base, "vox", "site")
+
+
+def _setup_env():
+    _base, omni_site, vox_site = _paths()
+    # omni/site первым: там свой transformers 5.x, tokenizers, huggingface_hub, omnivoice.
+    # torch/torchaudio берём из общей GPU-среды vox/site (чтобы не держать второй torch).
+    for p in (vox_site, omni_site):          # вставляем с конца — omni окажется первым
+        if os.path.isdir(p) and p not in sys.path:
+            sys.path.insert(0, p)
+    for sub in ("torch/lib", "torchvision"):
+        d = os.path.join(vox_site, *sub.split("/"))
+        if os.path.isdir(d):
+            try:
+                os.add_dll_directory(d)
+            except Exception:
+                pass
+    nvidia = os.path.join(vox_site, "nvidia")
+    if os.path.isdir(nvidia):
+        for mod in os.listdir(nvidia):
+            b = os.path.join(nvidia, mod, "bin")
+            if os.path.isdir(b):
+                try:
+                    os.add_dll_directory(b)
+                except Exception:
+                    pass
+
+
+def main():
+    # stdout — только протокол; всё, что печатают библиотеки (tqdm, предупреждения), уходит в stderr
+    proto = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
+    try:
+        os.dup2(2, 1)
+    except Exception:
+        pass
+
+    def send(obj):
+        try:
+            proto.write(json.dumps(obj, ensure_ascii=False) + "\n")
+            proto.flush()
+        except Exception:
+            pass
+
+    try:
+        _setup_env()
+        import numpy as np
+        import torch
+        import transformers
+        import omnivoice
+        from omnivoice import OmniVoice
+    except Exception as e:
+        print("worker: импорт не прошёл\n" + traceback.format_exc(), file=sys.stderr)
+        send({"ready": False, "error": "%s: %s" % (type(e).__name__, e)})
+        return 1
+
+    send({"ready": True, "torch": torch.__version__,
+          "transformers": transformers.__version__, "omnivoice": omnivoice.__version__})
+
+    state = {"key": None, "model": None, "prompts": {}}
+
+    def drop_model():
+        if state["model"] is not None:
+            state["model"] = None
+        state["key"] = None
+        state["prompts"].clear()
+        gc.collect()
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+    def resolve_device(device):
+        device = str(device or "auto").lower()
+        if device == "cpu":
+            return "cpu"
+        if device == "gpu":
+            return "cuda"
+        return "cuda" if torch.cuda.is_available() else "cpu"
+
+    def resolve_dtype(precision, dev):
+        if dev == "cpu":
+            return torch.float32
+        precision = str(precision or "bf16").lower()
+        if precision == "fp32":
+            return torch.float32
+        if precision == "fp16":
+            return torch.float16
+        return torch.bfloat16
+
+    def get_model(model_dir, device, precision):
+        dev = resolve_device(device)
+        dtype = resolve_dtype(precision, dev)
+        key = (os.path.abspath(model_dir), dev, str(dtype))
+        if state["key"] == key and state["model"] is not None:
+            return state["model"], 0.0
+        drop_model()
+        t0 = time.time()
+        m = OmniVoice.from_pretrained(model_dir, torch_dtype=dtype, low_cpu_mem_usage=True)
+        m = m.to("cuda:0" if dev == "cuda" else "cpu")
+        m.eval()
+        state["model"] = m
+        state["key"] = key
+        return m, time.time() - t0
+
+    def get_prompt(model, wav_path, ref_text):
+        try:
+            st = os.stat(wav_path)
+            key = (os.path.abspath(wav_path), st.st_mtime_ns, st.st_size, ref_text)
+        except OSError:
+            key = (os.path.abspath(wav_path), 0, 0, ref_text)
+        prompts = state["prompts"]
+        if key in prompts:
+            return prompts[key]
+        prompts.clear()
+        prompt = model.create_voice_clone_prompt(ref_audio=wav_path, ref_text=ref_text)
+        prompts[key] = prompt
+        return prompt
+
+    def save_wav(path, samples, sr):
+        a = np.asarray(samples, dtype=np.float32).reshape(-1)
+        pcm = (np.clip(a, -1.0, 1.0) * 32767.0).astype("<i2")
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(int(sr))
+            w.writeframes(pcm.tobytes())
+
+    def synth(req):
+        model, load_s = get_model(req.get("model_dir") or "",
+                                  req.get("device", "auto"), req.get("precision", "bf16"))
+        t0 = time.time()
+        kw = {"text": req.get("text") or "",
+              "num_step": int(req.get("num_step") or 32),
+              "guidance_scale": float(req.get("guidance_scale") or 2.0)}
+        lang = req.get("language")
+        if lang:
+            kw["language"] = lang
+        ref_wav = req.get("ref_wav") or ""
+        ref_text = (req.get("ref_text") or "").strip()
+        instr = (req.get("instruct") or "").strip()
+        if ref_wav and ref_text:
+            kw["voice_clone_prompt"] = get_prompt(model, ref_wav, ref_text)
+        elif instr:
+            kw["instruct"] = instr
+        speed = req.get("speed")
+        if speed:
+            kw["speed"] = float(speed)
+        audios = model.generate(**kw)
+        tg = time.time() - t0
+        a = audios[0]
+        sr = int(getattr(model, "sampling_rate", 24000) or 24000)
+        out = req.get("out") or ""
+        save_wav(out, a, sr)
+        return {"ok": True, "path": out, "sr": sr, "secs": round(len(np.asarray(a).reshape(-1)) / sr, 3),
+                "load_secs": round(load_s, 2), "gen_secs": round(tg, 2)}
+
+    for raw in sys.stdin.buffer:
+        line = raw.decode("utf-8", "replace").strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except Exception as e:
+            send({"ok": False, "error": "плохая команда: %s" % e})
+            continue
+        cmd = req.get("cmd")
+        try:
+            if cmd == "ping":
+                send({"ok": True, "pong": True})
+            elif cmd == "synth":
+                send(synth(req))
+            elif cmd == "unload":
+                drop_model()
+                send({"ok": True, "unloaded": True})
+            elif cmd == "shutdown":
+                drop_model()
+                send({"ok": True, "bye": True})
+                break
+            else:
+                send({"ok": False, "error": "неизвестная команда: %r" % (cmd,)})
+        except Exception as e:
+            print("worker: ошибка команды %s\n%s" % (cmd, traceback.format_exc()), file=sys.stderr)
+            send({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+    def _omni_dir(self):
+        return os.path.join(self.BASE_DIR, "omni")
+
+    def _omni_site(self):
+        return os.path.join(self._omni_dir(), "site")
+
+    def _omni_worker_py(self):
+        return os.path.join(self._omni_dir(), "worker.py")
+
+    def _omni_tmp(self):
+        d = os.path.join(self._omni_dir(), "tmp")
+        try:
+            os.makedirs(d, exist_ok=True)
+        except Exception:
+            pass
+        return d
+
+    def _omni_installed(self):
+        """Среда OmniVoice на месте? (omni/site: omnivoice + transformers 5.x; vox/site: torch)"""
+        site = self._omni_site()
+        _, _, vox_site = self._vox_paths()
+        return bool(os.path.isdir(os.path.join(site, "omnivoice"))
+                    and os.path.isdir(os.path.join(site, "transformers"))
+                    and os.path.isdir(os.path.join(vox_site, "torch")))
+
+    def _omni_model_dir(self):
+        return os.path.join(self.BASE_DIR, "models_omni", OMNI_DIR_NAME)
+
+    def _omni_ready(self, variant=None):
+        """Модель OmniVoice на месте (variant — остаток старой сигнатуры, игнорируется)."""
+        d = self._omni_model_dir()
+        return bool(os.path.isfile(os.path.join(d, "config.json"))
+                    and os.path.isfile(os.path.join(d, "model.safetensors"))
+                    and os.path.isdir(os.path.join(d, "audio_tokenizer")))
+
+    def _omni_voice_values(self):
+        """Все свои голоса с WAV-образцом — любого движка (Vox/Qwen/OmniVoice).
+        OmniVoice клонирует любой образец, поэтому голоса, записанные для других
+        движков и другими программами, тоже видны в его списке (просьба Ярослава, 23.12.26)."""
+        out = []
+        for _vid, i in self._voice_items():
+            if not isinstance(i, dict) or not i.get("name"):
+                continue
+            p = (i.get("path") or "").strip()
+            try:
+                ok = bool(p) and os.path.exists(p) and os.path.splitext(p)[1].lower() == ".wav"
+            except Exception:
+                ok = False
+            if ok:
+                out.append(i.get("name"))
+        return out
+
+    def _omni_combo_values(self):
+        """Голоса OmniVoice: «Авто» + все свои образцы (клон по образцу / дизайн по описанию)."""
+        return [OMNI_AUTO_NAME] + self._omni_voice_values()
+
+    def _omni_ensure_worker(self):
+        """Файл воркера в BASE_DIR/omni (в установленной копии его нет — пишем из кода)."""
+        try:
+            os.makedirs(self._omni_dir(), exist_ok=True)
+            path = self._omni_worker_py()
+            cur = ""
+            if os.path.isfile(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    cur = f.read()
+            if cur != self.OMNI_WORKER_SRC:
+                with open(path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(self.OMNI_WORKER_SRC)
+            return path
+        except Exception as e:
+            _flog(f"omni: не удалось записать worker.py: {e}")
+            return self._omni_worker_py()
+
+    def _omni_start_worker(self):
+        """Поднять процесс-воркер OmniVoice (своя среда omni/site + torch из vox/site)."""
+        proc = getattr(self, "_omni_proc", None)
+        if proc is not None and proc.poll() is None:
+            return proc
+        if not self._omni_installed():
+            raise Exception(_tr("Пакет OmniVoice не установлен — движок недоступен."))
+        _, py_dir, _ = self._vox_paths()
+        py_exe = os.path.join(py_dir, "python.exe")
+        if not os.path.isfile(py_exe):
+            raise Exception(_tr("GPU-среда не установлена — движок OmniVoice недоступен."))
+        worker = self._omni_ensure_worker()
+        log_path = os.path.join(self._omni_dir(), "worker.log")
+        try:
+            log = open(log_path, "a", encoding="utf-8", errors="replace")
+        except Exception:
+            log = subprocess.DEVNULL
+        env = dict(os.environ)
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        flags = 0x08000000 if os.name == "nt" else 0     # CREATE_NO_WINDOW
+        proc = subprocess.Popen([py_exe, worker], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=log,
+                                text=True, encoding="utf-8", bufsize=1,
+                                cwd=self._omni_dir(), env=env, creationflags=flags)
+        self._omni_proc = proc
+        self._omni_log = log if log is not subprocess.DEVNULL else None
+        line = proc.stdout.readline()      # «ready» после импорта torch/transformers/omnivoice
+        try:
+            hello = json.loads(line or "{}")
+        except Exception:
+            hello = {}
+        if not hello.get("ready"):
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            self._omni_proc = None
+            tail = ""
+            try:
+                with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                    tail = "".join(f.readlines()[-6:])
+            except Exception:
+                pass
+            raise Exception(_tr("Воркер OmniVoice не запустился: ")
+                            + (hello.get("error") or tail[-300:] or "—"))
+        _flog("omni: воркер запущен (torch %s, transformers %s, omnivoice %s)"
+              % (hello.get("torch"), hello.get("transformers"), hello.get("omnivoice")))
+        return proc
+
+    def _omni_call(self, req):
+        """Один запрос к воркеру: JSON-строка туда, JSON-строка обратно."""
+        with self._omni_lock:
+            proc = self._omni_start_worker()
+            try:
+                proc.stdin.write(json.dumps(req, ensure_ascii=False) + "\n")
+                proc.stdin.flush()
+                line = proc.stdout.readline()
+            except Exception as e:
+                raise Exception(_tr("Воркер OmniVoice аварийно завершился: ") + str(e))
+            if not line:
+                code = proc.poll()
+                self._omni_proc = None
+                raise Exception(_tr("Воркер OmniVoice завершился (код %s).") % code)
+            try:
+                resp = json.loads(line)
+            except Exception:
+                raise Exception(_tr("Воркер OmniVoice вернул непонятный ответ."))
+            if not resp.get("ok"):
+                raise Exception(resp.get("error") or _tr("Ошибка OmniVoice"))
+            return resp
+
+    def _omni_free(self):
+        """Выгрузить OmniVoice: остановить воркер (его VRAM освобождается)."""
+        proc = getattr(self, "_omni_proc", None)
+        self._omni_proc = None
+        if proc is not None:
+            try:
+                if proc.poll() is None:
+                    try:
+                        proc.stdin.write('{"cmd":"unload"}\n')
+                        proc.stdin.flush()
+                        proc.stdout.readline()
+                        proc.stdin.write('{"cmd":"shutdown"}\n')
+                        proc.stdin.flush()
+                        proc.stdout.readline()
+                    except Exception:
+                        pass
+                    try:
+                        proc.wait(timeout=8)
+                    except Exception:
+                        proc.kill()
+            except Exception:
+                pass
+        log = getattr(self, "_omni_log", None)
+        if log is not None:
+            try:
+                log.close()
+            except Exception:
+                pass
+            self._omni_log = None
+        try:
+            import gc
+            gc.collect()
+        except Exception:
+            pass
+        try:
+            _flog("omni: воркер остановлен")
+        except Exception:
+            pass
+
+    def _omni_pip_install(self, on_line=None):
+        """Поставить omnivoice + transformers 5.x в отдельную папку omni/site (vox/site не трогаем)."""
+        _, py_dir, vox_site = self._vox_paths()
+        py_exe = os.path.join(py_dir, "python.exe")
+        if not os.path.isfile(py_exe):
+            return False, _tr("GPU-среда не установлена — сначала нужен движок Vox.")
+        site = self._omni_site()
+        os.makedirs(site, exist_ok=True)
+        ok, out = self._run_py(
+            [py_exe, "-m", "pip", "install", "--no-warn-script-location",
+             "--progress-bar", "off", "--upgrade", "--no-deps", "--target", site]
+            + self.OMNI_PKG_PINS, on_line)
+        if not ok:
+            return False, "pip install omnivoice:\n" + out
+        try:
+            ok2, out2 = self._run_py(
+                [py_exe, "-m", "pip", "install", "--no-warn-script-location",
+                 "--progress-bar", "off", "--upgrade", "--no-deps", "--target", site]
+                + self.OMNI_PKG_EXTRA, on_line)
+            if not ok2:
+                print("⚠️ OmniVoice: вспомогательные пакеты не встали:", out2[-200:])
+        except Exception:
+            pass
+        code = ("import sys; sys.path.insert(0, r'%s'); sys.path.insert(0, r'%s'); "
+                "import transformers, tokenizers, huggingface_hub; "
+                "print('OMNIOK', transformers.__version__, tokenizers.__version__)"
+                % (vox_site, site))
+        ok3, out3 = self._run_py([py_exe, "-c", code], on_line)
+        return (ok3 and "OMNIOK" in out3), out3[-600:]
+
+    def _omni_fetch(self, on_progress=None, cancel=None):
+        """Скачать модель OmniVoice (k2-fsa/OmniVoice) в models_omni/OmniVoice (.part-качка)."""
+        import json as _json
+        if self._omni_ready():
+            return
+        repo = OMNI_REPO
+        d = self._omni_model_dir()
+        os.makedirs(d, exist_ok=True)
+        try:
+            r = _http_get(OMNI_HF_TREE.format(repo=repo), timeout=30)
+            entries = _json.loads(r.text)
+        except Exception as e:
+            raise Exception(f"{repo}: не удалось получить список файлов ({e})")
+        files = [(e["path"], int(e.get("size") or 0)) for e in entries
+                 if e.get("type") in ("blob", "file")
+                 and e["path"].lower().endswith(OMNI_EXT)]
+        if not files:
+            raise Exception(f"{repo}: сервер вернул пустой список файлов.")
+        total = sum(sz for _n, sz in files) or 1
+        prog = {"done": 0}
+        for name, size in files:
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            dest = os.path.join(d, *name.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            if os.path.exists(dest) and size and os.path.getsize(dest) == size:
+                prog["done"] += size
+                continue
+            if on_progress:
+                on_progress(min(99.0, 100.0 * prog["done"] / total), name)
+            print(f"⬇ OmniVoice: {name}")
+
+            def _tick(n, _name=name):
+                prog["done"] += n
+                if on_progress:
+                    on_progress(min(99.0, 100.0 * prog["done"] / total), _name)
+
+            self._fetch_file(OMNI_HF_FILE.format(repo=repo, file=name), dest,
+                             on_bytes=_tick, cancel=cancel)
+        print("✅ Модель OmniVoice на месте")
+
+    def _omni_prepare(self):
+        """Выбран движок OmniVoice: проверить среду и модель, предложить докачать."""
+        if not self._omni_installed():
+            return
+        if not self._omni_ready():
+            self._first_run_setup("omni")     # мастер: отметит OmniVoice и докачает
+            return
+        self.update_status(_tr("OmniVoice: модель на месте."))
+
+    def _omni_language_for(self, text):
+        """Язык для generate: из настроек, а при «auto» — по письменности текста."""
+        cfg = str((getattr(self, "omni_cfg", {}) or {}).get("language") or "auto")
+        if cfg != "auto":
+            return cfg
+        return "Russian" if re.search(r"[А-Яа-яЁё]", text or "") else "English"
+
+    @staticmethod
+    def _omni_check_instruct(desc):
+        """Незнакомые слова описания голоса (OmniVoice понимает только свой словарь)."""
+        bad = []
+        for part in re.split(r"[,;]+", desc or ""):
+            q = re.sub(r"\s+", " ", part.strip().lower())
+            if q and q not in OMNI_DESIGN_VOCAB:
+                bad.append(part.strip())
+        return bad
+
+    def _show_omni_tools(self, show):
+        """Кнопки движка OmniVoice («Дизайн голоса» / «Настройки OmniVoice») + список голосов."""
+        if show:
+            if not self._tts_voice_row.winfo_manager():
+                self._tts_voice_row.pack(fill="x", padx=12, pady=(0, 7), before=self.rate_row)
+            self.omni_row.pack(fill="x", padx=12, pady=(0, 6), before=self._tts_voice_row)
+            self._show_custom_voice(True)   # «🎙 Образец голоса» — сразу после кнопок движка
+        else:
+            self.omni_row.pack_forget()
+
+    def _omni_settings_dialog(self):
+        """⚙ Настройки OmniVoice: устройство, точность, шаги, язык, память."""
+        dlg = ctk.CTkToplevel(self)
+        dlg.title(_tr("Настройки OmniVoice"))
+        dlg.geometry("420x520")
+        _center_on_parent(dlg)
+        dlg.transient(self)
+        try:
+            dlg.iconbitmap(self._asset_path("app.ico"))
+        except Exception:
+            pass
+        dlg.configure(fg_color=COLOR_BG)
+        _apply_dialog_icon(dlg)
+        try:
+            dlg.attributes("-topmost", True)
+            dlg.after(500, lambda: dlg.attributes("-topmost", False))
+        except Exception:
+            pass
+
+        def row():
+            f = ctk.CTkFrame(dlg, fg_color="transparent")
+            f.pack(fill="x", padx=16, pady=3)
+            f.grid_columnconfigure(0, weight=1)
+            return f
+
+        def label(parent, text, font=FONT_SMALL):
+            ctk.CTkLabel(parent, text=text, font=font, text_color=COLOR_TEXT_SEC,
+                         anchor="w").grid(row=0, column=0, sticky="w")
+
+        def menu(parent, values, var, width=120):
+            ctk.CTkOptionMenu(parent, values=values, variable=var, width=width, height=26,
+                              corner_radius=3, font=FONT_TINY, fg_color=COLOR_CARD2,
+                              button_color=COLOR_FILL_SOFT, button_hover_color=COLOR_SELECT,
+                              text_color=COLOR_TEXT_MAIN,
+                              dropdown_fg_color=COLOR_CARD2,
+                              dropdown_text_color=COLOR_TEXT_MAIN,
+                              dropdown_hover_color=COLOR_SELECT).grid(row=0, column=1, sticky="e")
+
+        r = row(); label(r, _tr("Устройство")); dev_var = ctk.StringVar(
+            value=str(self.omni_cfg.get("device") or "auto"))
+        menu(r, ["auto", "gpu", "cpu"], dev_var)
+        r = row(); label(r, _tr("Точность")); prec_var = ctk.StringVar(
+            value=str(self.omni_cfg.get("precision") or "bf16"))
+        menu(r, ["bf16", "fp16", "fp32"], prec_var)
+        r = row(); label(r, _tr("Шаги синтеза")); steps_var = ctk.StringVar(
+            value=str(int(self.omni_cfg.get("num_step") or 32)))
+        menu(r, ["16", "24", "32", "48"], steps_var)
+        r = row(); label(r, _tr("Язык")); lang_var = ctk.StringVar(
+            value=str(self.omni_cfg.get("language") or "auto"))
+        menu(r, QWEN_LANGS, lang_var, width=140)
+        r = row(); label(r, _tr("Освобождать память после озвучки"))
+        free_var = ctk.BooleanVar(value=bool(self.omni_cfg.get("free_after")))
+        ctk.CTkSwitch(r, text="", variable=free_var).grid(row=0, column=1, sticky="e")
+
+        def save():
+            changed = (dev_var.get() != self.omni_cfg.get("device")
+                       or prec_var.get() != self.omni_cfg.get("precision"))
+            self.omni_cfg["device"] = dev_var.get()
+            self.omni_cfg["precision"] = prec_var.get()
+            self.omni_cfg["language"] = lang_var.get()
+            try:
+                self.omni_cfg["num_step"] = max(8, min(64, int(steps_var.get())))
+            except Exception:
+                pass
+            self.omni_cfg["free_after"] = bool(free_var.get())
+            if changed:
+                self._omni_free()        # смена устройства/точности — модель перезапустится
+            self.save_settings()
+            self.update_status(_tr("✅ Настройки OmniVoice сохранены."))
+            dlg.destroy()
+
+        try:
+            dlg.bind("<Destroy>", lambda _e: None)
+        except Exception:
+            pass
+        ctk.CTkButton(dlg, text="💾 " + _tr("Сохранить"), height=30, corner_radius=3,
+                      fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN, command=save).pack(fill="x", padx=16,
+                                                                     pady=(10, 12))
+        dlg.update_idletasks()
+        try:
+            dlg.geometry(f"420x{max(200, dlg.winfo_reqheight())}")
+            _center_on_parent(dlg)
+        except Exception:
+            pass
+
+    def _omni_design_dialog(self):
+        """✨ Дизайн голоса OmniVoice: голос из набора признаков (пол, возраст, тон, акцент…)."""
+        if not self._omni_installed():
+            messagebox.showwarning(_tr("Дизайн голоса"),
+                                   _tr("Пакет OmniVoice не установлен — движок недоступен."))
+            return
+        dlg = ctk.CTkToplevel(self)
+        dlg.title(_tr("Дизайн голоса"))
+        dlg.geometry("520x640")
+        _center_on_parent(dlg)
+        dlg.transient(self)
+        dlg.configure(fg_color=COLOR_BG)
+        _apply_dialog_icon(dlg)
+        dlg.after(150, lambda: _apply_dialog_icon(dlg))
+        try:
+            dlg.attributes("-topmost", True)
+            dlg.after(500, lambda: dlg.attributes("-topmost", False))
+        except Exception:
+            pass
+
+        ctk.CTkLabel(dlg, text=_tr(
+            "Опиши голос — OmniVoice понимает набор признаков: пол, возраст, высота голоса, "
+            "акцент, шёпот. Выбери готовые или собери своё описание по-английски."),
+            font=FONT_SMALL, text_color=COLOR_TEXT_SEC, justify="left",
+            anchor="w", wraplength=480).pack(fill="x", padx=16, pady=(14, 6))
+
+        ctk.CTkLabel(dlg, text=_tr("Описание голоса (по-английски)"), font=FONT_SMALL,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=16)
+        ins = ctk.CTkEntry(dlg, font=FONT_SMALL, height=34, corner_radius=3,
+                           fg_color=COLOR_CARD2, border_width=1, border_color=COLOR_BORDER,
+                           text_color=COLOR_TEXT_MAIN,
+                           placeholder_text="female, young adult, moderate pitch")
+        ins.pack(fill="x", padx=16, pady=(2, 6))
+
+        pb = ctk.CTkFrame(dlg, fg_color="transparent")
+        pb.pack(fill="x", padx=16, pady=(0, 4))
+        for _c in range(3):
+            pb.grid_columnconfigure(_c, weight=1)
+
+        def set_desc(text):
+            ins.delete(0, "end")
+            ins.insert(0, text)
+
+        chips = {}
+        for idx, (ru, en) in enumerate(OMNI_DESIGN_PRESETS):
+            b = ctk.CTkButton(pb, text=ru, height=22, corner_radius=3, font=FONT_TINY,
+                              fg_color=COLOR_CARD2, hover_color=COLOR_SELECT,
+                              text_color=COLOR_TEXT_MAIN,
+                              command=lambda en=en: set_desc(en))
+            b.grid(row=idx // 3, column=idx % 3, padx=2, pady=1, sticky="ew")
+            chips[ru] = b
+
+        def _mk_menu(parent, title, pairs, var):
+            fr = ctk.CTkFrame(parent, fg_color="transparent")
+            fr.pack(fill="x", padx=16, pady=2)
+            fr.grid_columnconfigure(0, weight=1)
+            ctk.CTkLabel(fr, text=title, font=FONT_SMALL, text_color=COLOR_TEXT_SEC,
+                         anchor="w").grid(row=0, column=0, sticky="w")
+            op = ctk.CTkOptionMenu(fr, values=[ru for ru, _en in pairs], variable=var,
+                                   width=190, height=26, corner_radius=3, font=FONT_TINY,
+                                   fg_color=COLOR_CARD2, button_color=COLOR_FILL_SOFT,
+                                   button_hover_color=COLOR_SELECT,
+                                   text_color=COLOR_TEXT_MAIN,
+                                   dropdown_fg_color=COLOR_CARD2,
+                                   dropdown_text_color=COLOR_TEXT_MAIN,
+                                   dropdown_hover_color=COLOR_SELECT,
+                                   command=lambda _v: _compose())
+            op.grid(row=0, column=1, sticky="e")
+            return op
+
+        gen_var = ctk.StringVar(value="—")
+        age_var = ctk.StringVar(value="—")
+        pitch_var = ctk.StringVar(value="—")
+        acc_var = ctk.StringVar(value="—")
+        whisp_var = ctk.BooleanVar(value=False)
+
+        def _compose(*_a):
+            parts = []
+            for var, pairs in ((gen_var, OMNI_DESIGN_GENDER), (age_var, OMNI_DESIGN_AGE),
+                               (pitch_var, OMNI_DESIGN_PITCH), (acc_var, OMNI_DESIGN_ACCENT)):
+                en = dict((ru, en) for ru, en in pairs).get(var.get(), "")
+                if en:
+                    parts.append(en)
+            if whisp_var.get():
+                parts.append("whisper")
+            if parts:
+                set_desc(", ".join(parts))
+
+        _mk_menu(dlg, _tr("Пол"), OMNI_DESIGN_GENDER, gen_var)
+        _mk_menu(dlg, _tr("Возраст"), OMNI_DESIGN_AGE, age_var)
+        _mk_menu(dlg, _tr("Тон"), OMNI_DESIGN_PITCH, pitch_var)
+        _mk_menu(dlg, _tr("Акцент"), OMNI_DESIGN_ACCENT, acc_var)
+        wr = ctk.CTkFrame(dlg, fg_color="transparent")
+        wr.pack(fill="x", padx=16, pady=2)
+        wr.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(wr, text=_tr("Шёпот"), font=FONT_SMALL, text_color=COLOR_TEXT_SEC,
+                     anchor="w").grid(row=0, column=0, sticky="w")
+        ctk.CTkSwitch(wr, text="", variable=whisp_var,
+                      command=_compose).grid(row=0, column=1, sticky="e")
+
+        ctk.CTkLabel(dlg, text=_tr("Текст прослушки"), font=FONT_SMALL,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=16,
+                                                                 pady=(8, 2))
+        txt = ctk.CTkEntry(dlg, font=FONT_SMALL, height=34, corner_radius=3,
+                           fg_color=COLOR_CARD2, border_width=1, border_color=COLOR_BORDER,
+                           text_color=COLOR_TEXT_MAIN)
+        txt.insert(0, VoiceRecorderDialog.DEFAULT_TEXT)
+        txt.pack(fill="x", padx=16)
+        ctk.CTkLabel(dlg, text=_tr("Имя голоса в списке"), font=FONT_SMALL,
+                     text_color=COLOR_TEXT_SEC, anchor="w").pack(fill="x", padx=16,
+                                                                 pady=(8, 2))
+        name_e = ctk.CTkEntry(dlg, font=FONT_SMALL, height=30, corner_radius=3,
+                              fg_color=COLOR_CARD2, border_width=1, border_color=COLOR_BORDER,
+                              text_color=COLOR_TEXT_MAIN, placeholder_text="Дизайн 1")
+        name_e.pack(fill="x", padx=16)
+
+        def _paste_entry(w):
+            t = self._clip_text()
+            if not t:
+                return
+            try:
+                w.delete("sel.first", "sel.last")
+            except Exception:
+                pass
+            w.insert("insert", t)
+
+        for _e in (ins, txt, name_e):
+            try:
+                self._bind_ctrl_v(_e._entry, lambda ev, w=_e._entry, f=_paste_entry: f(w))
+                self._bind_clipboard_keys(_e._entry)
+                self._attach_text_menu(_e._entry)
+            except Exception:
+                pass
+
+        status = ctk.CTkLabel(dlg, text="", font=FONT_SMALL, text_color=COLOR_TEXT_SEC,
+                              anchor="w", justify="left", wraplength=480)
+        status.pack(fill="x", padx=16, pady=(8, 4))
+        state = {"wav": None, "ins": "", "sample": ""}
+
+        def gen():
+            d = (ins.get() or "").strip()
+            t = (txt.get() or "").strip()
+            if not d:
+                status.configure(text=_tr("Опишите голос — например: female, young adult, moderate pitch"))
+                return
+            bad = self._omni_check_instruct(d)
+            if bad:
+                status.configure(text=_tr("OmniVoice не знает: ") + ", ".join(bad) + ". "
+                                 + _tr("Доступно: female, male, child, teenager, young adult, "
+                                       "middle-aged, elderly, very low…very high pitch, "
+                                       "moderate pitch, whisper, … accent"))
+                return
+            if not t:
+                status.configure(text=_tr("Заполни описание голоса и текст."))
+                return
+
+            def work():
+                try:
+                    out = os.path.join(self._omni_tmp(), "design_preview.wav")
+                    vcfg = dict(self.omni_cfg or {})
+                    self._omni_call({
+                        "cmd": "synth", "model_dir": self._omni_model_dir(),
+                        "device": vcfg.get("device", "auto"),
+                        "precision": vcfg.get("precision", "bf16"),
+                        "text": t, "instruct": d,
+                        "num_step": int(vcfg.get("num_step", 32)), "guidance_scale": 2.0,
+                        "language": self._omni_language_for(t), "out": out})
+                    with wave.open(out, "rb") as wf:
+                        n, sr = wf.getnframes(), wf.getframerate()
+                    if n < int(sr * 0.2):
+                        self._safe_ui(lambda: status.configure(
+                            text=_tr("Модель дала тишину — переформулируй описание.")))
+                        return
+                    state.update(wav=out, ins=d, sample=t)
+
+                    def ok():
+                        status.configure(text=_tr("Готово — слушаю. Нравится — жми «Сохранить»."))
+                        self._play_wav(out)
+                    self._safe_ui(ok)
+                except Exception as e:
+                    print(f"❌ Дизайн OmniVoice: {e}")
+                    self._safe_ui(lambda e=e: status.configure(text=f"Ошибка: {e}"))
+            status.configure(text=_tr("Генерирую голос…"))
+            threading.Thread(target=work, daemon=True).start()
+
+        def keep():
+            if not state["wav"]:
+                status.configure(text=_tr("Сначала прослушай вариант."))
+                return
+            vid, _info = self._first_empty_voice()
+            if vid is None:
+                vid = self._next_voice_id()
+            folder = os.path.join(self.BASE_DIR, "voices_omni")
+            try:
+                os.makedirs(folder, exist_ok=True)
+                wav = os.path.join(folder, f"design_{vid}.wav")
+                shutil.copyfile(state["wav"], wav)
+            except Exception as e:
+                status.configure(text=f"Не удалось сохранить: {e}")
+                return
+            label = (name_e.get() or "").strip() or "Дизайн"
+            self._apply_custom_voice(wav, state["sample"], vid, label)
+            info = self.custom_voices.get(str(vid))
+            if isinstance(info, dict):
+                info["instruct"] = state["ins"]   # паспорт голоса: описание дизайна
+                self.save_settings()
+            if self.current_engine == "OmniVoice":
+                self.tts_combo.configure(values=self._omni_combo_values())
+                nm = info.get("name") if isinstance(info, dict) else label
+                self.tts_combo.set(nm)
+                self.current_tts_name = nm
+            status.configure(text=_tr("✅ Голос сохранён в списке — работает как клон."))
+
+        ctk.CTkButton(dlg, text="🔊 " + _tr("Сгенерировать и послушать"), height=30,
+                      corner_radius=3, fg_color=COLOR_BRAND, hover_color=COLOR_BRAND_HOVER,
+                      text_color=COLOR_ON_ACCENT, command=gen).pack(
+            fill="x", padx=16, pady=(2, 4))
+        ctk.CTkButton(dlg, text="💾 " + _tr("Сохранить"), height=30, corner_radius=3,
+                      fg_color=COLOR_FILL_SOFT, hover_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN, command=keep).pack(
+            fill="x", padx=16, pady=(0, 4))
+        ctk.CTkButton(dlg, text=_tr("Закрыть"), height=26, corner_radius=3,
+                      fg_color="transparent", border_width=1, border_color=COLOR_BORDER,
+                      text_color=COLOR_TEXT_MAIN, command=dlg.destroy).pack(
+            fill="x", padx=16, pady=(0, 12))
+        dlg.update_idletasks()
+        try:
+            dlg.geometry(f"520x{max(240, dlg.winfo_reqheight())}")
+            _center_on_parent(dlg)
+        except Exception:
+            pass
+
     def _apply_engine(self, value):
         self.current_engine = value
-        self.after(30, self._sync_docbar_voice)
         self._unload_tts_models(keep=value)   # в памяти остаётся только выбранный движок
         if value == "Piper":
             self.engine_menu.set("Piper (CPU)")
@@ -16733,6 +17820,8 @@ class ModernTTSApp(*_APP_BASE):
             self.engine_menu.set("Vox (GPU)")
         elif value == "Qwen":
             self.engine_menu.set("Qwen (GPU)")
+        elif value == "OmniVoice":
+            self.engine_menu.set("OmniVoice (GPU)")
         hint = getattr(self, "engine_hint", None)
         if hint is not None:
             if value == "Vox":
@@ -16740,6 +17829,9 @@ class ModernTTSApp(*_APP_BASE):
                                text_color=COLOR_TEXT_MAIN)
             elif value == "Qwen":
                 hint.configure(text=_tr("⚠ Qwen требует видеокарту с 6 ГБ видеопамяти"),
+                               text_color=COLOR_TEXT_MAIN)
+            elif value == "OmniVoice":
+                hint.configure(text=_tr("⚠ OmniVoice требует видеокарту с 4,5 ГБ видеопамяти"),
                                text_color=COLOR_TEXT_MAIN)
             else:
                 hint.configure(text=_tr("Piper: процессор, видеокарта не нужна"),
@@ -16755,6 +17847,20 @@ class ModernTTSApp(*_APP_BASE):
             if not cur:
                 tv = self.tts_combo.get()
                 cur = tv if tv in names else "Вивиан"
+            if cur:
+                self.tts_combo.set(cur)
+                self.current_tts_name = cur
+        elif value == "OmniVoice":
+            self._show_piper_import(False)
+            self._ensure_empty_slot()
+            names = self._omni_combo_values()
+            self.tts_combo.configure(values=names)
+            cur = self.engine_voices.get("OmniVoice") or ""
+            if cur not in names:
+                cur = self.current_tts_name if self.current_tts_name in names else ""
+            if not cur:
+                tv = self.tts_combo.get()
+                cur = tv if tv in names else OMNI_AUTO_NAME
             if cur:
                 self.tts_combo.set(cur)
                 self.current_tts_name = cur
@@ -16788,6 +17894,8 @@ class ModernTTSApp(*_APP_BASE):
                 self.engine_voices["Piper"] = default
                 self.load_tts_on_select()
         self._show_qwen_tools(value == "Qwen")
+        self._show_omni_tools(value == "OmniVoice")
+        self._show_voice_play(value in ("Qwen", "OmniVoice"))
         self._show_vox_tools(value == "Vox")
         self._sync_emo_auto()
 
@@ -16908,7 +18016,7 @@ class ModernTTSApp(*_APP_BASE):
         cb = getattr(self, "emo_auto_cb", None)
         if cb is None:
             return
-        if self.current_engine in ("Vox", "Qwen"):
+        if self.current_engine in ("Vox", "Qwen", "OmniVoice"):
             cb.configure(state="normal")
             self.emo_auto_var.set(bool(self._emo_pref))
         else:
@@ -16926,6 +18034,8 @@ class ModernTTSApp(*_APP_BASE):
         if names:
             if self.current_engine == "Qwen":
                 self.update_status("🎭 Разметю текст эмоциями — у Qwen весь справочник без записей")
+            elif self.current_engine == "OmniVoice":
+                self.update_status("🎭 Разметю текст эмоциями — 4 родных тега и образцы эмоций")
             else:
                 self.update_status("🎭 Разметю текст эмоциями: " + ", ".join(names))
         else:
@@ -16955,9 +18065,9 @@ class ModernTTSApp(*_APP_BASE):
 
     def _auto_emotion_names(self, speaker):
         """Эмоции, которые реально сработают для этого голоса (образец записан)."""
-        if self.current_engine == "Qwen":
-            # Qwen не требует образцов-эмоций: маркеры из всего справочника
-            # движок сам превращает в интонацию (_split_emotion_segments_qwen)
+        if self.current_engine in ("Qwen", "OmniVoice"):
+            # Qwen и OmniVoice не требуют образцов-эмоций: маркеры из всего справочника
+            # движок превращает в интонацию/теги (_split_emotion_segments_qwen)
             return list(EMOTION_TAB.keys())
         if self.current_engine != "Vox":
             return []
@@ -16973,8 +18083,9 @@ class ModernTTSApp(*_APP_BASE):
     def _strip_unknown_markers(self, text, speaker):
         """Маркер эмоции, которой нет у голоса, вырезаем: иначе синтез прочитает
         «(радостный)» словами вместо интонации."""
-        if self.current_engine == "Qwen":
-            # у Qwen эмоции задаются инструкцией, а не образцом — годится весь справочник
+        if self.current_engine in ("Qwen", "OmniVoice"):
+            # у Qwen и OmniVoice эмоции задаются инструкцией/тегами, а не только образцом,
+            # поэтому годится весь справочник
             emos = {self._emo_stem(k): (k, "", "") for k in EMOTION_TAB}
         else:
             # в книге — объединение по касту: маркер, валидный для чужого голоса,
@@ -17008,10 +18119,44 @@ class ModernTTSApp(*_APP_BASE):
     def on_engine_change(self, value):
         if value.startswith("Qwen"):
             eng = "Qwen"
+        elif value.startswith("OmniVoice"):
+            eng = "OmniVoice"
         elif value.startswith("Vox"):
             eng = "Vox"
         else:
             eng = "Piper"
+        if eng == "OmniVoice" and not self._omni_installed():
+            if self._vox_installed() and messagebox.askyesno(
+                    _tr("Движок OmniVoice"),
+                    _tr("Пакет OmniVoice не установлен. Скачать и установить его? (≈130 МБ)")):
+                self._apply_engine("OmniVoice")
+                self.save_settings()
+
+                def owork():
+                    ok, out = self._omni_pip_install()
+                    if ok:
+                        self._safe_ui(lambda: self.update_status(
+                            _tr("✅ Пакет OmniVoice установлен.")))
+                        self._safe_ui(self._omni_prepare)
+                    else:
+                        self._safe_ui(lambda out=out: self.update_status(
+                            f"❌ OmniVoice: {out[-140:]}"))
+
+                        def back():
+                            self.engine_menu.set("Piper (CPU)")
+                            self._apply_engine("Piper")
+                            self.save_settings()
+                        self._safe_ui(back)
+                threading.Thread(target=owork, daemon=True).start()
+            else:
+                self.engine_menu.set("Piper (CPU)")
+                self._apply_engine("Piper")
+                self.save_settings()
+                messagebox.showwarning(
+                    _tr("Движок OmniVoice"),
+                    _tr("Пакет OmniVoice не установлен — движок недоступен. "
+                        "Сначала нужна GPU-среда (движок Vox или первичная установка)."))
+            return
         if eng == "Qwen" and not self._qwen_installed():
             if self._vox_installed() and messagebox.askyesno(
                     _tr("Движок Qwen"),
@@ -17060,6 +18205,9 @@ class ModernTTSApp(*_APP_BASE):
         elif eng == "Qwen":
             self.update_status("Движок: Qwen3-TTS (GPU).")
             self._qwen_prepare()
+        elif eng == "OmniVoice":
+            self.update_status("Движок: OmniVoice (GPU).")
+            self._omni_prepare()
         else:
             self.update_status(f"Движок: Piper (CPU). Голос: "
                                f"«{_voice_pretty(self.tts_combo.get())}»")
@@ -17386,7 +18534,7 @@ class ModernTTSApp(*_APP_BASE):
             self.after(0, lambda: self.update_status(f"❌ {_nm} {_d}"))
 
     def on_tts_change(self, value):
-        self.after(30, self._sync_docbar_voice)
+        self.after(30, self._voices_play_mark)
         if self.current_engine == "Piper":
             self.load_tts_on_select()
         elif self.current_engine == "Qwen":
@@ -17406,6 +18554,22 @@ class ModernTTSApp(*_APP_BASE):
                 self.current_tts_name = value
                 self.update_status(f"✅ Голос «{value}» — клон Qwen по образцу")
                 self._sync_qwen_instruct()
+        elif self.current_engine == "OmniVoice":
+            if value == OMNI_AUTO_NAME:
+                self.current_tts_name = value
+                self.update_status("✅ " + _tr("Голос: Авто — OmniVoice сам выберет тембр"))
+            else:
+                vid, info = self._find_voice(value)
+                if info is None:
+                    return
+                path = info.get("path") or ""
+                if not path or not os.path.exists(path):
+                    self.add_custom_voice(initial_slot=value)  # пустой слот — сразу на запись
+                    return
+                self.current_tts_name = value
+                kind = (_tr("дизайн по описанию") if info.get("instruct")
+                        else _tr("клон по образцу"))
+                self.update_status(f"✅ Голос «{value}» — {kind}")
         elif self.current_engine == "Vox":
             vid, info = self._find_voice(value)
             self._sync_vox_voice_field(value)  # имя на кнопке + строка-описание
@@ -17462,13 +18626,15 @@ class ModernTTSApp(*_APP_BASE):
         if desc and str(desc).strip():
             info["desc"] = str(desc).strip()[:200]
         # голос принадлежит движку, под которым записан: списки голосов разделены (Ярослав 05.11)
-        eng = engine if engine in ("Vox", "Qwen") else (
-            self.current_engine if self.current_engine in ("Vox", "Qwen") else "Vox")
+        eng = engine if engine in ("Vox", "Qwen", "OmniVoice") else (
+            self.current_engine if self.current_engine in ("Vox", "Qwen", "OmniVoice") else "Vox")
         info["engine"] = eng
         self.custom_voices[slot_id] = info
         self._ensure_empty_slot()  # после записи появляется следующий пустой слот
         if self.current_engine == "Qwen":
             self.tts_combo.configure(values=self._qwen_combo_values())
+        elif self.current_engine == "OmniVoice":
+            self.tts_combo.configure(values=self._omni_combo_values())
         elif self.current_engine == "Vox":
             self.tts_combo.configure(values=self.voice_values("Vox"))
         if eng == self.current_engine:
@@ -17519,6 +18685,7 @@ class ModernTTSApp(*_APP_BASE):
             self._ensure_empty_slot()
             eng = self.current_engine
             names = (self._qwen_combo_values() if eng == "Qwen"
+                     else self._omni_combo_values() if eng == "OmniVoice"
                      else self.voice_values("Vox") if eng == "Vox" else [])
             self.tts_combo.configure(values=names)
             filled = [i.get("name") for _, i in self._voice_items()
@@ -17819,7 +18986,7 @@ class ModernTTSApp(*_APP_BASE):
         if self._emo_busy:
             self.update_status(_tr("Синтез идёт — подожди."))
             return
-        if self.current_engine != "Vox":
+        if self.current_engine not in ("Vox", "OmniVoice"):
             self.update_status("❌ " + _tr("Эмоции синтезирует движок Vox — переключитесь на него."))
             return
         base = self._emo_neutral(slot_id)
@@ -18216,7 +19383,6 @@ class ModernTTSApp(*_APP_BASE):
             self.add_custom_preset()
             return
         self._last_preset = choice
-        self._sync_len_segment(choice)
         if choice in self.custom_presets:
             self.instruction_entry.delete("1.0", "end")
             self.instruction_entry.insert("1.0", self.custom_presets[choice].get("prompt", ""))
@@ -18417,10 +19583,10 @@ class ModernTTSApp(*_APP_BASE):
         body.pack(fill="both", expand=True, padx=10, pady=(0, 2))
 
         ctk.CTkLabel(body, text=_tr("Сокращает статьи, документы и книги с помощью ИИ "
-                                    "и озвучивает их: Vox, Qwen и Piper. "
+                                    "и озвучивает их: Vox, Qwen, OmniVoice и Piper. "
                                     "Клон голоса по образцу, эмоции, книга по голосам."),
                      font=FONT_SMALL, text_color=COLOR_TEXT_MAIN, justify="left",
-                     anchor="w", wraplength=500).pack(fill="x", padx=8, pady=(0, 8))
+                     anchor="w", wraplength=500).pack(fill="x", padx=8, pady=(0, 4))
 
         # --- обновление (как в PlannerTaTe: проверка и установка по кнопке) ---
         upd = ctk.CTkFrame(body, fg_color=COLOR_CARD, corner_radius=8, border_width=1,
@@ -19968,6 +21134,16 @@ class ModernTTSApp(*_APP_BASE):
                 messagebox.showwarning("Внимание", "Запишите голос: «🎙 Образец голоса»")
                 return
             self.current_tts_name = speaker
+        elif self.current_engine == "OmniVoice":
+            speaker = self.tts_combo.get() or OMNI_AUTO_NAME
+            if speaker != OMNI_AUTO_NAME:
+                _, info = self._find_voice(speaker)
+                if info is None or not (info.get("path") and os.path.exists(info.get("path") or "")):
+                    messagebox.showwarning(
+                        "Внимание",
+                        "Выберите голос OmniVoice из списка или запишите свой: «🎙 Образец голоса».")
+                    return
+            self.current_tts_name = speaker
         else:  # Piper — голосовой объект должен быть готов до синтеза
             if not self.tts_voice:
                 if self.tts_combo.get():
@@ -20320,6 +21496,114 @@ class ModernTTSApp(*_APP_BASE):
                     raise Cancelled()
                 if self.qwen_cfg.get("free_after"):
                     self._qwen_free()
+                if play:
+                    self._play_wav(temp_file)
+
+            elif self.current_engine == "OmniVoice":
+                actual_rate = rate * OMNI_BASE_SPEED
+                if not self._omni_ready():
+                    raise Exception(_tr("Модель OmniVoice не скачана — выберите "
+                                        "движок OmniVoice ещё раз, чтобы докачать её."))
+                speaker = self.current_tts_name or self.tts_combo.get() or OMNI_AUTO_NAME
+                model_dir = self._omni_model_dir()
+                vcfg = dict(self.omni_cfg or {})
+                dev, prec = vcfg.get("device", "auto"), vcfg.get("precision", "bf16")
+                steps = int(vcfg.get("num_step", 32))
+                guide = float(vcfg.get("guidance_scale", 2.0))
+                self.after(0, lambda: self.update_status(f"⏳ Синтез OmniVoice (×{actual_rate:.2f})..."))
+                chunks = []          # (голос, эмоция, текст, номер фрагмента)
+                for spk, seg_text, seg_fi in (_segs or [(speaker, text, None)]):
+                    seg_text = (seg_text or "").strip()
+                    if not seg_text:
+                        continue
+                    # у OmniVoice незакрытая пунктуацией фраза «съедает» хвост, как у Vox/Qwen
+                    if not seg_text.endswith((".", "!", "?", "…", ":", ";", "»", '"', "'", ")")):
+                        seg_text += "."
+                    for emo, frag in self._split_emotion_segments_qwen(seg_text):
+                        chunks += [(spk, emo, c, seg_fi) for c in self.split_text_chunks(frag, limit=220)]
+                print(f"📚 Чанков OmniVoice: {len(chunks)}"
+                      + (f" · голосов: {len({c[0] for c in chunks})}" if len({c[0] for c in chunks}) > 1 else "")
+                      + (f" · эмоции: {', '.join(dict.fromkeys(c[1] for c in chunks if c[1]))}"
+                         if any(c[1] for c in chunks) else ""))
+                segs = []
+                seg_meta = []        # (голос, эмоция) — для выравнивания громкости
+                seg_frag = []        # номер фрагмента у чанка — для кэша книги
+                seg_marks = []       # (длина, голос, эмоция) — метки кусков для ползунков
+                sr_out = None
+                skipped = 0
+                tmp_dir = self._omni_tmp()
+                for i, (spk, emo, ch, seg_fi) in enumerate(chunks):
+                    if self.cancel_event.is_set():
+                        raise Cancelled()
+                    self._safe_ui(lambda p=i, n=len(chunks): self.set_progress(
+                        int(p * 95 / max(1, n)) + 3, f"Синтез {p + 1}/{n}"))
+                    ch_clean = re.sub(r'^[^0-9A-Za-zА-Яа-яЁё]+', '', ch).strip()
+                    if len(ch_clean) < 2:
+                        continue
+                    if ch_clean[-1] not in ".!?…:;":
+                        ch_clean += "."
+                    # эталон: нейтральный образец голоса или образец этой эмоции (если записан)
+                    ref_wav, ref_text = None, None
+                    if spk and spk != OMNI_AUTO_NAME:
+                        _vid, info = self._find_voice(spk)
+                        if isinstance(info, dict):
+                            path = info.get("path") or ""
+                            txt = (info.get("text") or "").strip() or self.REF_TEXT
+                            if emo:
+                                smp = (info.get("samples") or {}).get(emo) or {}
+                                if (isinstance(smp, dict) and smp.get("path")
+                                        and os.path.exists(smp.get("path") or "")):
+                                    path = smp["path"]
+                                    txt = (smp.get("text") or txt).strip()
+                            if path and os.path.exists(path):
+                                ref_wav, ref_text = path, txt or self.REF_TEXT
+                            else:
+                                print(f"⚠️ Голос «{spk}» недоступен — читаю авто-голосом OmniVoice")
+                    # родной тег эмоции (радость/грусть/удивление/раздражение) — в начало фразы
+                    tag = OMNI_TAGS.get(emo) if emo else None
+                    if tag:
+                        ch_clean = tag + " " + ch_clean
+                    out_wav = os.path.join(tmp_dir, f"omni_{i:03d}.wav")
+                    req = {"cmd": "synth", "model_dir": model_dir, "device": dev,
+                           "precision": prec, "text": ch_clean, "num_step": steps,
+                           "guidance_scale": guide,
+                           "language": self._omni_language_for(ch_clean), "out": out_wav}
+                    if ref_wav:
+                        req["ref_wav"], req["ref_text"] = ref_wav, ref_text
+                    self._omni_call(req)
+                    with wave.open(out_wav, "rb") as wf:
+                        sr = wf.getframerate()
+                        arr = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").copy()
+                    if len(arr) < int(sr * 0.1):
+                        skipped += 1
+                        print(f"❌ Чанк {i+1} пропущен (модель не дала аудио): {ch_clean[:70]}...")
+                        continue
+                    arr = self._stretch_int16(arr, actual_rate)
+                    sr_out = sr
+                    segs.append(arr)
+                    seg_meta.append((spk, emo))
+                    seg_frag.append(seg_fi)
+                    seg_marks.append((len(arr), spk, emo))
+                    self._seg_emit(i, len(chunks), arr, sr_out)
+                if skipped:
+                    print(f"⚠️ Всего пропущено чанков: {skipped}")
+                if not segs:
+                    raise Exception("OmniVoice не синтезировал ни одной фразы — проверьте голос-образец.")
+                self._book_level_segments(segs, seg_meta, sr_out)   # 🔊 выравнивание по голосам
+                self._book_cache_store(segs, seg_frag, sr_out, seg_marks)  # 💾 звук БЕЗ ползунков
+                self._book_apply_gains(segs, seg_meta, seg_frag)    # 🔊 ползунки — поверх выравнивания
+                audio = self._join_chunks(segs, sr_out)
+                if self.book_mode:                                  # защита от клиппинга — в книге
+                    audio = self._book_limit_peak(audio)
+                with wave.open(temp_file, 'wb') as f:
+                    f.setnchannels(1)
+                    f.setsampwidth(2)
+                    f.setframerate(sr_out)
+                    f.writeframes(audio.tobytes())
+                if self.cancel_event.is_set():
+                    raise Cancelled()
+                if vcfg.get("free_after"):
+                    self._omni_free()
                 if play:
                     self._play_wav(temp_file)
 
