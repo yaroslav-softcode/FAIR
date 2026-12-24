@@ -3909,6 +3909,7 @@ _XLAT_EXTRA.update({
     "«Авто» — голос без образца: тембр выбирает OmniVoice":
         "“Auto” is a voice without a sample: OmniVoice picks the timbre itself",
     "встроенный голос Qwen — образца нет": "built-in Qwen voice — no sample",
+    "голос Piper не загружен": "the Piper voice is not loaded",
 })
 TR_RU_EN.update(_XLAT_EXTRA)
 # ОБРАТНАЯ сторона тоже обязательна: без неё строки, созданные по-английски
@@ -7223,7 +7224,7 @@ class ModernTTSApp(*_APP_BASE):
             self._polish_cursors(child)
 
     def _show_voice_play(self, show):
-        """▶ у списка голосов — только у движков с голосами-образцами (Qwen, OmniVoice)."""
+        """▶ у списка голосов (Qwen/OmniVoice/Piper; у Vox своя кнопка в vox_field_row)."""
         try:
             b = getattr(self, "btn_voice_play", None)
             if b is None:
@@ -7811,7 +7812,66 @@ class ModernTTSApp(*_APP_BASE):
         if self.current_engine == "Qwen" and name in QWEN_DISPLAY:
             self.update_status(f"🔇 {name}: " + _tr("встроенный голос Qwen — образца нет"))
             return
+        if self.current_engine == "Piper":
+            self._piper_preview(name)
+            return
         self._voices_play(name)
+
+    def _piper_preview(self, name):
+        """▶ у голоса Piper: сказать короткую фразу выбранным голосом (Piper — на CPU).
+        Повторный клик во время звучания — стоп (как у _voices_play)."""
+        if getattr(self, "_voice_play_name", "") == name:
+            self._voice_play_name = ""
+            self._voice_preview_stop()
+            self._voices_play_mark()
+            return
+        if self.current_tts_name != name or self.tts_voice is None:
+            try:
+                self.load_tts_on_select()
+            except Exception:
+                pass
+        voice_obj = self._piper_voice_for(name)
+        if voice_obj is None:
+            self.update_status(f"🔇 {name}: " + _tr("голос Piper не загружен"))
+            return
+        self._voice_preview_stop()
+        self._voice_play_name = name
+        self._voices_play_mark()
+        low = name.lower()
+        text = ("Привет! Так звучит мой голос." if low.startswith("ru") or "ru_ru" in low
+                else "Hello! This is how my voice sounds.")
+
+        def work():
+            try:
+                data = bytearray()
+                sr, ch = 22050, 1
+                for chunk in voice_obj.synthesize(text):
+                    if hasattr(chunk, "audio_int16_bytes"):
+                        data += chunk.audio_int16_bytes
+                        sr = getattr(chunk, "sample_rate", sr) or sr
+                        ch = getattr(chunk, "sample_channels", ch) or ch
+                    elif hasattr(chunk, "audio_float_array"):
+                        a = (chunk.audio_float_array * 32767).astype(np.int16)
+                        data += a.tobytes()
+                        sr = getattr(chunk, "sample_rate", sr) or sr
+                        ch = getattr(chunk, "sample_channels", ch) or ch
+                arr = np.frombuffer(bytes(data), dtype=np.int16)
+                if arr.size:
+                    sd.play(arr, samplerate=sr, blocking=True)
+            except Exception as e:
+                print(f"⚠️ прослушка Piper: {e}")
+                try:
+                    self.after(0, lambda e=e: self.update_status(f"⚠️ {name}: {e}"))
+                except Exception:
+                    pass
+            finally:
+                if getattr(self, "_voice_play_name", "") == name:
+                    self._voice_play_name = ""
+                try:
+                    self.after(0, self._voices_play_mark)
+                except Exception:
+                    pass
+        threading.Thread(target=work, daemon=True).start()
 
     def _voices_play_mark(self):
         """▶/■ только на нужной карточке — без перерисовки всего списка (16.11.26)."""
@@ -7823,8 +7883,9 @@ class ModernTTSApp(*_APP_BASE):
                             text_color=(COLOR_BRAND if on else COLOR_TEXT_SEC))
             except Exception:
                 pass
-        b2 = getattr(self, "btn_voice_play", None)
-        if b2 is not None:
+        for b2 in (getattr(self, "btn_voice_play", None), getattr(self, "btn_vox_play", None)):
+            if b2 is None:
+                continue
             try:
                 sel = self.tts_combo.get() or ""
                 on2 = bool(cur) and cur == sel
@@ -9366,11 +9427,22 @@ class ModernTTSApp(*_APP_BASE):
         # когда ряд заполнен — строится следующий; без прокрутки. Под полем —
         # строка «имя — описание» выбранного голоса, как у Qwen.
         self.vox_field_row = ctk.CTkFrame(tts, width=1, fg_color="transparent")
+        self.vox_head = ctk.CTkFrame(self.vox_field_row, fg_color="transparent")
+        self.vox_head.pack(fill="x")
+        self.vox_head.grid_columnconfigure(0, weight=1)
         self.vox_voice_btn = ctk.CTkButton(
-            self.vox_field_row, text="", height=30, corner_radius=3, font=FONT_SMALL,
+            self.vox_head, text="", height=30, corner_radius=3, font=FONT_SMALL,
             anchor="w", fg_color=COLOR_CARD2, hover_color=COLOR_SELECT,
             text_color=COLOR_TEXT_MAIN, command=self._open_vox_voice_palette)
-        self.vox_voice_btn.pack(fill="x")
+        self.vox_voice_btn.grid(row=0, column=0, sticky="ew")
+        # ▶ справа от голоса Vox — как у Qwen/OmniVoice (просьба Ярослава, 23.12.26)
+        self.btn_vox_play = ctk.CTkButton(self.vox_head, text="▶", width=30, height=30,
+                                          corner_radius=3, font=FONT_TINY,
+                                          fg_color=COLOR_FILL_SOFT, hover_color=COLOR_SELECT,
+                                          text_color=COLOR_TEXT_SEC,
+                                          command=self._play_selected_voice)
+        self.btn_vox_play.grid(row=0, column=1, sticky="e", padx=(6, 0))
+        self._tip(self.btn_vox_play, _tr("Прослушать голос"))
         self.vox_voice_desc = ctk.CTkEntry(
             self.vox_field_row, font=FONT_TINY, height=24, corner_radius=3,
             fg_color=COLOR_CARD2, border_width=1, border_color=COLOR_BORDER,
@@ -17895,7 +17967,7 @@ if __name__ == "__main__":
                 self.load_tts_on_select()
         self._show_qwen_tools(value == "Qwen")
         self._show_omni_tools(value == "OmniVoice")
-        self._show_voice_play(value in ("Qwen", "OmniVoice"))
+        self._show_voice_play(value in ("Qwen", "OmniVoice", "Piper"))
         self._show_vox_tools(value == "Vox")
         self._sync_emo_auto()
 
